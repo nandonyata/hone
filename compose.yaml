@@ -1,0 +1,50 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: hone
+      POSTGRES_DB: hone
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    networks: [storage]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "hone", "-d", "hone"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      DATABASE_URL: "postgres://hone:${DB_PASSWORD:?set DB_PASSWORD in .env}@db:5432/hone?sslmode=disable"
+      RUNNER_TOKEN: ${RUNNER_TOKEN:?set RUNNER_TOKEN in .env}
+      RUNNER_URL: ${RUNNER_URL:-http://worker:8081}
+      ALLOW_HTTP: ${ALLOW_HTTP:-1}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [storage, jobs, ingress]
+    ports:
+      - "127.0.0.1:${HONE_PORT:-8080}:8080"
+    stop_grace_period: 90s
+  worker:
+    build:
+      context: .
+      target: worker
+    environment:
+      LISTEN_ADDR: ":8081"
+      RUNNER_TOKEN: ${RUNNER_TOKEN:?set RUNNER_TOKEN in .env}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [jobs]
+    stop_grace_period: 90s
+networks:
+  storage:
+    internal: true
+  jobs:
+    internal: true
+  ingress:
+volumes:
+  db-data:

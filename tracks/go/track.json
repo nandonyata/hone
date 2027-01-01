@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "id": "go",
+  "title": "Go",
+  "kind": "language",
+  "language": "go",
+  "filename": "main.go",
+  "image": "hone-go:1",
+  "challenges": [
+    {
+      "id": "hello", "title": "Say hello", "level": "basic", "concept": "Variables and output",
+      "description": "Read one word from standard input into a string variable. Print Hello, NAME! on its own line, with the input in place of NAME.",
+      "starter": "package main\n\nfunc main() {\n}\n",
+      "examples": [{"given":"Ada","want":"Hello, Ada!"}],
+      "public": [{"input":"Ada\n","want":"Hello, Ada!"}],
+      "hidden": [{"input":"Grace\n","want":"Hello, Grace!"}]
+    },
+    {
+      "id": "rectangle", "title": "Rectangle measures", "level": "basic", "concept": "Numbers and operators",
+      "description": "Read two positive integers: the width and height of a rectangle. Print its area and perimeter on one line, separated by a space.",
+      "starter": "package main\n\nfunc main() {\n}\n",
+      "examples": [{"given":"3 4","want":"12 14"}],
+      "public": [{"input":"3 4\n","want":"12 14"}],
+      "hidden": [{"input":"1 9\n","want":"9 20"}]
+    },
+    {
+      "id": "sign", "title": "Classify a number", "level": "basic", "concept": "Conditionals",
+      "description": "Read a signed integer. Print exactly positive, negative, or zero, depending on the input.",
+      "starter": "package main\n\nfunc main() {\n}\n",
+      "examples": [{"given":"-4","want":"negative"}],
+      "public": [{"input":"-4\n","want":"negative"}],
+      "hidden": [{"input":"0\n","want":"zero"},{"input":"8\n","want":"positive"}]
+    },
+    {
+      "id": "sum", "title": "Sum from 1 to n", "level": "basic", "concept": "Loops",
+      "description": "Read an integer n between 0 and 1000. Use a for loop to add the integers from 1 through n inclusive. Print the sum, or 0 if n is zero.",
+      "starter": "package main\n\nfunc main() {\n}\n",
+      "examples": [{"given":"5","want":"15"}],
+      "public": [{"input":"5\n","want":"15"}],
+      "hidden": [{"input":"1\n","want":"1"},{"input":"0\n","want":"0"}]
+    },
+    {
+      "id": "reverse", "title": "Reverse the list", "level": "basic", "concept": "Slices",
+      "description": "Read an integer n (1–100) followed by n signed integers. Store the values in a slice and print them in reverse order, separated by single spaces.",
+      "starter": "package main\n\nfunc main() {\n}\n",
+      "examples": [{"given":"4 2 7 -1 2","want":"2 -1 7 2"}],
+      "public": [{"input":"4 2 7 -1 2\n","want":"2 -1 7 2"}],
+      "hidden": [{"input":"3 20 4 11\n","want":"11 4 20"},{"input":"1 -7\n","want":"-7"}]
+    },
+    {
+      "id": "frequency", "title": "Count a word", "level": "basic", "concept": "Maps",
+      "description": "Read n (0–100), then n words, then a target word. Build a frequency map and print how often the target occurs. Words are case-sensitive.",
+      "starter": "package main\n\nfunc main() {\n}\n",
+      "examples": [{"given":"5 red blue red green blue red","want":"2"}],
+      "public": [{"input":"5 red blue red green blue red\n","want":"2"}],
+      "hidden": [{"input":"3 go Go go Go\n","want":"1"},{"input":"0 absent\n","want":"0"}]
+    },
+    {
+      "id": "gcd", "title": "Greatest common divisor", "level": "basic", "concept": "Functions",
+      "description": "Read two nonnegative integers, at least one of which is positive. Write a function gcd(a, b int) int and use it to print their greatest common divisor.",
+      "starter": "package main\n\nfunc main() {\n}\n",
+      "examples": [{"given":"24 18","want":"6"}],
+      "public": [{"input":"24 18\n","want":"6"}],
+      "hidden": [{"input":"0 9\n","want":"9"},{"input":"21 20\n","want":"1"}]
+    },
+    {
+      "id": "minutes", "title": "Parse a duration", "level": "basic", "concept": "Errors",
+      "description": "Read a single ASCII token. Convert it with strconv.Atoi. If conversion fails or the value is outside 0–1440 inclusive, print invalid. Otherwise print its equivalent number of seconds.",
+      "starter": "package main\n\nfunc main() {\n}\n",
+      "examples": [{"given":"15","want":"900"}],
+      "public": [{"input":"15\n","want":"900"}],
+      "hidden": [{"input":"3m\n","want":"invalid"},{"input":"1441\n","want":"invalid"},{"input":"0\n","want":"0"}]
+    },
+    {
+      "id": "leader", "title": "Find the top scorer", "level": "basic", "concept": "Structs",
+      "description": "Read n (1–100), followed by n pairs of a one-word name and a signed score. Represent entries with a struct. Print the name and score of the highest scorer. In a tie, keep the first entry.",
+      "starter": "package main\n\nfunc main() {\n}\n",
+      "examples": [{"given":"3 Ada 12 Lin 15 Sam 10","want":"Lin 15"}],
+      "public": [{"input":"3 Ada 12 Lin 15 Sam 10\n","want":"Lin 15"}],
+      "hidden": [{"input":"3 Ada -3 Lin -3 Sam -8\n","want":"Ada -3"}]
+    },
+    {
+      "id": "clamp-tests", "title": "Test Clamp", "level": "basic", "concept": "Table-driven unit tests",
+      "filename": "solution_test.go",
+      "description": "Write a table-driven TestClamp using Go’s testing package. Clamp(n, low, high int) int returns low when n is below it, high when n is above it, and n otherwise. Assume low <= high. Your suite must pass against a correct Clamp and catch versions that fail to clamp below or above the bounds. The exercise supplies Clamp; write only the tests.",
+      "starter": "package main\n\nimport \"testing\"\n\nfunc TestClamp(t *testing.T) {\n\t// Add and iterate your test cases.\n}\n",
+      "settings": "test",
+      "examples": [{"given":"Clamp(-3, 0, 10), Clamp(5, 0, 10), Clamp(25, 0, 10)","want":"0, 5, 10"}],
+      "public": [{"setup":"package main\nfunc Clamp(n, low, high int) int { if n < low { return low }; if n > high { return high }; return n }\n","want":"PASS"}],
+      "hidden": [
+        {"setup":"package main\nfunc Clamp(n, low, high int) int { if n > high { return high }; return n }\n","want":"FAIL"},
+        {"setup":"package main\nfunc Clamp(n, low, high int) int { if n < low { return low }; return n }\n","want":"FAIL"}
+      ]
+    }
+  ]
+}

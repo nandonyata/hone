@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "id": "postgresql",
+  "title": "PostgreSQL",
+  "kind": "database",
+  "language": "sql",
+  "filename": "solution.sql",
+  "image": "hone-postgresql:1",
+  "challenges": [
+    {
+      "id": "select-columns", "title": "Read the book catalog", "level": "basic", "concept": "SELECT and ORDER BY",
+      "description": "The books table has id integer, title text, and year integer. Return just title and year, in that order, with the rows sorted by id ascending.",
+      "starter": "-- Write your query here.\n",
+      "examples": [{"given":"books (id, title, year): (2, 'Orbit', 2021), (1, 'Moss', 2019)","want":"[[\"Moss\",2019],[\"Orbit\",2021]]"}],
+      "public": [{"setup":"CREATE TABLE books(id int PRIMARY KEY, title text, year int); INSERT INTO books VALUES (2,'Orbit',2021),(1,'Moss',2019);","want":"[[\"Moss\",2019],[\"Orbit\",2021]]"}],
+      "hidden": [{"setup":"CREATE TABLE books(id int PRIMARY KEY, title text, year int); INSERT INTO books VALUES (8,'Echo',1999),(3,'Stone',2010),(5,'Rain',2024);","want":"[[\"Stone\",2010],[\"Rain\",2024],[\"Echo\",1999]]"}]
+    },
+    {
+      "id": "filter", "title": "Filter stocked products", "level": "basic", "concept": "WHERE and AND",
+      "description": "The products table has id integer, name text, price integer, and stock integer. Return the names of products with a price of at most 25 and stock greater than zero. Sort by id ascending.",
+      "starter": "-- Write your query here.\n",
+      "examples": [{"given":"products: (1,'Pen',5,3), (2,'Bag',26,1), (3,'Mug',25,1), (4,'Map',7,0)","want":"[[\"Pen\"],[\"Mug\"]]"}],
+      "public": [{"setup":"CREATE TABLE products(id int, name text, price int, stock int); INSERT INTO products VALUES (1,'Pen',5,3),(2,'Bag',26,1),(3,'Mug',25,1),(4,'Map',7,0);","want":"[[\"Pen\"],[\"Mug\"]]"}],
+      "hidden": [{"setup":"CREATE TABLE products(id int, name text, price int, stock int); INSERT INTO products VALUES (6,'Tape',24,0),(9,'Clip',1,1),(4,'Case',25,2),(2,'Box',40,4);","want":"[[\"Case\"],[\"Clip\"]]"}]
+    },
+    {
+      "id": "top-scores", "title": "Build a leaderboard", "level": "basic", "concept": "Ordering, ties, and LIMIT",
+      "description": "The scores table has player text and points integer. Return player and points for the top three players: highest points first. Break ties by player ascending.",
+      "starter": "-- Write your query here.\n",
+      "examples": [{"given":"scores: ('Sam',12), ('Lee',12), ('Ana',5), ('Bo',20)","want":"[[\"Bo\",20],[\"Lee\",12],[\"Sam\",12]]"}],
+      "public": [{"setup":"CREATE TABLE scores(player text, points int); INSERT INTO scores VALUES ('Sam',12),('Lee',12),('Ana',5),('Bo',20);","want":"[[\"Bo\",20],[\"Lee\",12],[\"Sam\",12]]"}],
+      "hidden": [{"setup":"CREATE TABLE scores(player text, points int); INSERT INTO scores VALUES ('Zoe',0),('Mia',4),('Ivy',4),('Ari',0),('Uma',-2);","want":"[[\"Ivy\",4],[\"Mia\",4],[\"Ari\",0]]"}]
+    },
+    {
+      "id": "missing-emails", "title": "Find missing email addresses", "level": "basic", "concept": "NULL",
+      "description": "The contacts table has id integer, name text, and nullable email text. Return names whose email is NULL, ordered by id ascending. An empty string is not NULL.",
+      "starter": "-- Write your query here.\n",
+      "examples": [{"given":"contacts: (1,'Ana',NULL), (2,'Lee',''), (3,'Bo','b@example.test')","want":"[[\"Ana\"]]"}],
+      "public": [{"setup":"CREATE TABLE contacts(id int, name text, email text); INSERT INTO contacts VALUES (1,'Ana',NULL),(2,'Lee',''),(3,'Bo','b@example.test');","want":"[[\"Ana\"]]"}],
+      "hidden": [{"setup":"CREATE TABLE contacts(id int, name text, email text); INSERT INTO contacts VALUES (8,'Mia',NULL),(2,'Sam',NULL),(1,'Zoe','');","want":"[[\"Sam\"],[\"Mia\"]]"}]
+    },
+    {
+      "id": "distinct-cities", "title": "List unique cities", "level": "basic", "concept": "DISTINCT",
+      "description": "The customers table has id integer and city text. Return each distinct non-NULL city once, ordered by city ascending.",
+      "starter": "-- Write your query here.\n",
+      "examples": [{"given":"customers: (1,'Oslo'), (2,'Lima'), (3,'Oslo'), (4,NULL)","want":"[[\"Lima\"],[\"Oslo\"]]"}],
+      "public": [{"setup":"CREATE TABLE customers(id int, city text); INSERT INTO customers VALUES (1,'Oslo'),(2,'Lima'),(3,'Oslo'),(4,NULL);","want":"[[\"Lima\"],[\"Oslo\"]]"}],
+      "hidden": [{"setup":"CREATE TABLE customers(id int, city text); INSERT INTO customers VALUES (1,'Rome'),(2,'Bern'),(3,'Bern'),(4,'Accra');","want":"[[\"Accra\"],[\"Bern\"],[\"Rome\"]]"}]
+    },
+    {
+      "id": "category-totals", "title": "Total sales by category", "level": "basic", "concept": "GROUP BY and SUM",
+      "description": "The sales table has category text and amount integer. Return one row per category with the category and its total amount. Order by category ascending.",
+      "starter": "-- Write your query here.\n",
+      "examples": [{"given":"sales: ('food',7), ('books',8), ('food',3)","want":"[[\"books\",8],[\"food\",10]]"}],
+      "public": [{"setup":"CREATE TABLE sales(category text, amount int); INSERT INTO sales VALUES ('food',7),('books',8),('food',3);","want":"[[\"books\",8],[\"food\",10]]"}],
+      "hidden": [{"setup":"CREATE TABLE sales(category text, amount int); INSERT INTO sales VALUES ('art',5),('art',5),('art',-2),('tea',0);","want":"[[\"art\",8],[\"tea\",0]]"}]
+    },
+    {
+      "id": "repeat-buyers", "title": "Find repeat buyers", "level": "basic", "concept": "COUNT and HAVING",
+      "description": "The orders table has id integer and customer text. Return the customer and order count for customers with at least two orders. Sort by customer ascending.",
+      "starter": "-- Write your query here.\n",
+      "examples": [{"given":"orders: (1,'Ana'), (2,'Bo'), (3,'Ana')","want":"[[\"Ana\",2]]"}],
+      "public": [{"setup":"CREATE TABLE orders(id int, customer text); INSERT INTO orders VALUES (1,'Ana'),(2,'Bo'),(3,'Ana');","want":"[[\"Ana\",2]]"}],
+      "hidden": [{"setup":"CREATE TABLE orders(id int, customer text); INSERT INTO orders VALUES (1,'Lou'),(2,'Zoe'),(3,'Lou'),(4,'Zoe'),(5,'Zoe'),(6,'Mia');","want":"[[\"Lou\",2],[\"Zoe\",3]]"}]
+    },
+    {
+      "id": "order-names", "title": "Put names on orders", "level": "basic", "concept": "INNER JOIN and foreign keys",
+      "description": "The customers table has id integer (primary key) and name text. The orders table has id integer and customer_id integer (a nullable foreign key to customers.id). Return each matching order’s id and customer name. Omit orders without a customer and sort by order id ascending.",
+      "starter": "-- Write your query here.\n",
+      "examples": [{"given":"customers: (2,'Bo'), (1,'Ana'); orders: (5,1), (2,NULL), (3,2)","want":"[[3,\"Bo\"],[5,\"Ana\"]]"}],
+      "public": [{"setup":"CREATE TABLE customers(id int PRIMARY KEY, name text); CREATE TABLE orders(id int, customer_id int REFERENCES customers); INSERT INTO customers VALUES (2,'Bo'),(1,'Ana'); INSERT INTO orders VALUES (5,1),(2,NULL),(3,2);","want":"[[3,\"Bo\"],[5,\"Ana\"]]"}],
+      "hidden": [{"setup":"CREATE TABLE customers(id int PRIMARY KEY, name text); CREATE TABLE orders(id int, customer_id int REFERENCES customers); INSERT INTO customers VALUES (5,'Mia'),(8,'Lou'),(3,'Sam'); INSERT INTO orders VALUES (1,8),(3,5),(2,8);","want":"[[1,\"Lou\"],[2,\"Lou\"],[3,\"Mia\"]]"}]
+    },
+    {
+      "id": "empty-teams", "title": "Include teams with no members", "level": "basic", "concept": "LEFT JOIN and counting matches",
+      "description": "The teams table has id integer and name text. The members table has id integer and team_id integer. Return team name and member count for every team, including teams with zero members. Order by team id ascending. Team names can repeat.",
+      "starter": "-- Write your query here.\n",
+      "examples": [{"given":"teams: (1,'Red'), (2,'Blue'); members: (1,1), (2,1)","want":"[[\"Red\",2],[\"Blue\",0]]"}],
+      "public": [{"setup":"CREATE TABLE teams(id int PRIMARY KEY, name text); CREATE TABLE members(id int PRIMARY KEY, team_id int REFERENCES teams); INSERT INTO teams VALUES (1,'Red'),(2,'Blue'); INSERT INTO members VALUES (1,1),(2,1);","want":"[[\"Red\",2],[\"Blue\",0]]"}],
+      "hidden": [{"setup":"CREATE TABLE teams(id int PRIMARY KEY, name text); CREATE TABLE members(id int PRIMARY KEY, team_id int REFERENCES teams); INSERT INTO teams VALUES (6,'Gold'),(3,'Gold'),(1,'Green'); INSERT INTO members VALUES (1,6),(2,1),(3,NULL);","want":"[[\"Green\",1],[\"Gold\",0],[\"Gold\",1]]"}]
+    },
+    {
+      "id": "create-accounts", "title": "Define an accounts table", "level": "basic", "concept": "DDL, primary keys, and constraints",
+      "description": "Create a table called accounts in the current schema. Give it an id integer primary key and an email text column that is both required (NOT NULL) and unique. Submit the CREATE TABLE statement; you do not need to insert any rows.",
+      "starter": "-- Write your CREATE TABLE statement here.\n",
+      "examples": [{"given":"An account with a new id and a new email","want":"Accepted. A duplicate id, duplicate email, or missing email is rejected."}],
+      "public": [{
+        "check":"SELECT coalesce((SELECT attnotnull AND atttypid = 'pg_catalog.text'::regtype FROM pg_attribute WHERE attrelid = to_regclass('exercise.accounts') AND attname = 'email' AND NOT attisdropped), false), EXISTS (SELECT 1 FROM pg_constraint c JOIN pg_attribute a ON a.attrelid=c.conrelid AND c.conkey=ARRAY[a.attnum] WHERE c.conrelid=to_regclass('exercise.accounts') AND c.contype='p' AND a.attname='id' AND a.atttypid='pg_catalog.int4'::regtype)",
+        "want":"[[true,true]]"
+      }],
+      "hidden": [{
+        "check":"SELECT EXISTS (SELECT 1 FROM pg_constraint c JOIN pg_attribute a ON a.attrelid=c.conrelid AND c.conkey=ARRAY[a.attnum] WHERE c.conrelid=to_regclass('exercise.accounts') AND c.contype='u' AND a.attname='email')",
+        "want":"[[true]]"
+      }]
+    }
+  ]
+}
