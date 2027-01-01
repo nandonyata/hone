@@ -117,6 +117,39 @@ func main() { if _, err := os.Stat("/work/probe"); os.IsNotExist(err) { fmt.Prin
 	}
 }
 
+func TestPostgresGradingModes(t *testing.T) {
+	judge := fixtureRunner(t)
+	setup := `CREATE TABLE sample (value int);
+		INSERT INTO sample VALUES (1);
+		GRANT UPDATE ON sample TO learner;`
+
+	t.Run("query stays read-only", func(t *testing.T) {
+		result, err := judge.check(t.Context(), "hone-postgresql:1", "",
+			"UPDATE sample SET value = 2 RETURNING value;", catalog.Case{Setup: setup, Want: "[[2]]"})
+		if err != nil || result.Passed || !strings.Contains(result.Output, "read-only") {
+			t.Fatalf("expected read-only rejection, got %+v, %v", result, err)
+		}
+	})
+
+	t.Run("script must finish its transaction", func(t *testing.T) {
+		result, err := judge.check(t.Context(), "hone-postgresql:1", "script",
+			"BEGIN; UPDATE sample SET value = 2;", catalog.Case{Setup: setup, Check: "SELECT 1", Want: "[[1]]"})
+		if err != nil || result.Passed || !strings.Contains(result.Output, "Finish the transaction") {
+			t.Fatalf("expected unfinished transaction rejection, got %+v, %v", result, err)
+		}
+	})
+
+	t.Run("state check runs as verifier", func(t *testing.T) {
+		result, err := judge.check(t.Context(), "hone-postgresql:1", "write",
+			"UPDATE sample SET value = 2;", catalog.Case{
+				Setup: setup, Check: "SELECT current_user, current_setting('is_superuser')", Want: `[["verifier","off"]]`,
+			})
+		if err != nil || !result.Passed {
+			t.Fatalf("expected a non-superuser verifier, got %+v, %v", result, err)
+		}
+	})
+}
+
 func goProgram(imports, body string) string {
 	return "package main\nimport (" + imports + ")\nfunc main(){ " + body + " }\n"
 }
@@ -652,4 +685,101 @@ func TestClamp(t *testing.T) {
 	"postgresql/order-names":     {"SELECT o.id, c.name FROM orders o JOIN customers c ON o.customer_id=c.id ORDER BY o.id;", "SELECT o.id, c.name FROM orders o LEFT JOIN customers c ON o.customer_id=c.id ORDER BY o.id;"},
 	"postgresql/empty-teams":     {"SELECT t.name, COUNT(m.id) FROM teams t LEFT JOIN members m ON t.id=m.team_id GROUP BY t.id ORDER BY t.id;", "SELECT t.name, COUNT(*) FROM teams t LEFT JOIN members m ON t.id=m.team_id GROUP BY t.id ORDER BY t.id;"},
 	"postgresql/create-accounts": {"CREATE TABLE accounts (id integer PRIMARY KEY, email text NOT NULL UNIQUE);", "CREATE TABLE accounts (id integer PRIMARY KEY, email text NOT NULL);"},
+	"postgresql/quality-labels": {
+		"SELECT code FROM labels WHERE code ILIKE 'QA!_%' ESCAPE '!' ORDER BY id;",
+		"SELECT code FROM labels WHERE code ILIKE 'QA_%' ORDER BY id;",
+	},
+	"postgresql/ticket-priority": mutation(`SELECT id, CASE
+		WHEN waiting_minutes IS NULL THEN 'untriaged'
+		WHEN waiting_minutes >= 90 THEN 'urgent'
+		WHEN waiting_minutes >= 30 THEN 'normal'
+		ELSE 'low' END
+		FROM tickets ORDER BY id;`, "waiting_minutes >= 90", "waiting_minutes > 90"),
+	"postgresql/display-label": {
+		"SELECT id, COALESCE(NULLIF(btrim(preferred_name), ''), NULLIF(btrim(handle), ''), 'guest') FROM profiles ORDER BY id;",
+		"SELECT id, COALESCE(preferred_name, handle, 'guest') FROM profiles ORDER BY id;",
+	},
+	"postgresql/service-day": mutation(`SELECT id FROM events CROSS JOIN report_day
+		WHERE recorded_at >= day AND recorded_at < day + 1 ORDER BY id;`, "recorded_at < day + 1", "recorded_at <= day + 1"),
+	"postgresql/register-delivery": {
+		"INSERT INTO deliveries (id, recipient) VALUES (8, 'Cedar Lab');",
+		"INSERT INTO deliveries (id, recipient, status) VALUES (8, 'Cedar Lab', 'queued');",
+	},
+	"postgresql/inspection-gaps": {
+		"SELECT a.id, a.name FROM assets a WHERE NOT EXISTS (SELECT 1 FROM inspections i WHERE i.asset_id = a.id AND i.passed) ORDER BY a.id;",
+		"SELECT id, name FROM assets WHERE id NOT IN (SELECT asset_id FROM inspections WHERE passed) ORDER BY id;",
+	},
+	"postgresql/depot-balance": {
+		`WITH inbound AS (SELECT depot, SUM(units) AS units FROM receipts GROUP BY depot),
+		outbound AS (SELECT depot, SUM(units) AS units FROM shipments GROUP BY depot)
+		SELECT depot, inbound.units - COALESCE(outbound.units, 0)
+		FROM inbound LEFT JOIN outbound USING (depot)
+		WHERE inbound.units - COALESCE(outbound.units, 0) > 5 ORDER BY depot;`,
+		`SELECT r.depot, SUM(r.units) - COALESCE(SUM(s.units), 0)
+		FROM receipts r LEFT JOIN shipments s USING (depot) GROUP BY r.depot
+		HAVING SUM(r.units) - COALESCE(SUM(s.units), 0) > 5 ORDER BY r.depot;`,
+	},
+	"postgresql/combine-arrivals": mutation(`SELECT site, guests FROM kiosk_arrivals
+		UNION ALL SELECT site, guests FROM desk_arrivals ORDER BY site, guests;`, "UNION ALL", "UNION"),
+	"postgresql/desk-counts": mutation(`SELECT desk, COUNT(*), COUNT(*) FILTER (WHERE state = 'done'),
+		COUNT(*) FILTER (WHERE state = 'open' OR state IS NULL)
+		FROM requests GROUP BY desk ORDER BY desk;`, " OR state IS NULL", ""),
+	"postgresql/close-old-tickets": mutation(`UPDATE tickets SET status = 'closed'
+		WHERE status = 'open' AND resolved_on < DATE '2026-05-01';`, "status = 'open' AND ", ""),
+	"postgresql/regional-ranks": mutation(`SELECT region, supplier,
+		DENSE_RANK() OVER (PARTITION BY region ORDER BY score DESC) AS position
+		FROM supplier_scores ORDER BY region, position, supplier;`, "DENSE_RANK()", "RANK()"),
+	"postgresql/rolling-readings": mutation(`SELECT device, id,
+		SUM(units) OVER (PARTITION BY device ORDER BY recorded_at, id ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)
+		FROM readings ORDER BY device, recorded_at, id;`, "2 PRECEDING", "UNBOUNDED PRECEDING"),
+	"postgresql/reachable-stops": {
+		`WITH RECURSIVE reachable(stop) AS (
+			SELECT stop FROM origin
+			UNION
+			SELECT c.to_stop FROM reachable r JOIN connections c ON c.from_stop = r.stop
+		)
+		SELECT stop FROM reachable WHERE stop <> (SELECT stop FROM origin) ORDER BY stop;`,
+		`WITH first_leg AS (
+			SELECT c.to_stop AS stop FROM connections c JOIN origin o ON c.from_stop = o.stop
+		), up_to_two_legs AS (
+			SELECT stop FROM first_leg
+			UNION
+			SELECT c.to_stop FROM connections c JOIN first_leg f ON c.from_stop = f.stop
+		)
+		SELECT stop FROM up_to_two_legs WHERE stop <> (SELECT stop FROM origin) ORDER BY stop;`,
+	},
+	"postgresql/dispatch-items": mutation(`SELECT d.id, item ->> 'sku', (item ->> 'quantity')::int
+		FROM dispatches d
+		CROSS JOIN LATERAL jsonb_array_elements(
+			CASE WHEN jsonb_typeof(d.payload -> 'items') = 'array'
+			     THEN d.payload -> 'items' ELSE '[]'::jsonb END
+		) WITH ORDINALITY AS lines(item, position)
+		ORDER BY d.id, position;`, "ORDER BY d.id, position", "ORDER BY d.id, item ->> 'sku'"),
+	"postgresql/booking-ranges": {
+		"ALTER TABLE bookings ADD CONSTRAINT no_slot_overlap EXCLUDE USING gist (slot WITH &&);",
+		"ALTER TABLE bookings ADD CONSTRAINT no_duplicate_slot UNIQUE (slot);",
+	},
+	"postgresql/ready-dispatch-index": mutation(`CREATE INDEX ready_dispatch_idx
+		ON dispatch_jobs (queue, queued_at, id) WHERE state = 'ready';`, " WHERE state = 'ready'", ""),
+	"postgresql/batch-savepoint": mutation(`BEGIN;
+		INSERT INTO batch_log (label) VALUES ('intake');
+		SAVEPOINT trial_step;
+		INSERT INTO batch_log (label) VALUES ('trial');
+		ROLLBACK TO SAVEPOINT trial_step;
+		INSERT INTO batch_log (label) VALUES ('dispatch');
+		COMMIT;`, "ROLLBACK TO SAVEPOINT trial_step", "RELEASE SAVEPOINT trial_step"),
+	"postgresql/merge-device-readings": mutation(`INSERT INTO latest_readings (device, observed_at, value)
+		SELECT device, observed_at, value FROM incoming_readings
+		ON CONFLICT (device) DO UPDATE
+			SET observed_at = EXCLUDED.observed_at, value = EXCLUDED.value
+			WHERE EXCLUDED.observed_at > latest_readings.observed_at;`,
+		"WHERE EXCLUDED.observed_at > latest_readings.observed_at", ""),
+	"postgresql/zone-rollup": mutation(`CREATE MATERIALIZED VIEW zone_totals AS
+		SELECT zone, SUM(units) AS shipped_units FROM deliveries
+		WHERE status = 'shipped' GROUP BY zone WITH NO DATA;
+		REFRESH MATERIALIZED VIEW zone_totals;`, "WHERE status = 'shipped' ", ""),
+	"postgresql/team-report-access": mutation(`ALTER TABLE reports ENABLE ROW LEVEL SECURITY;
+		CREATE POLICY team_reports ON reports FOR ALL TO dock_east, dock_west
+			USING (team_role = current_user) WITH CHECK (team_role = current_user);`,
+		"WITH CHECK (team_role = current_user)", "WITH CHECK (true)"),
 }

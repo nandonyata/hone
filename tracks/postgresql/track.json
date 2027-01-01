@@ -92,6 +92,176 @@
         "check":"SELECT EXISTS (SELECT 1 FROM pg_constraint c JOIN pg_attribute a ON a.attrelid=c.conrelid AND c.conkey=ARRAY[a.attnum] WHERE c.conrelid=to_regclass('exercise.accounts') AND c.contype='u' AND a.attname='email')",
         "want":"[[true]]"
       }]
+    },
+    {
+      "id": "quality-labels", "title": "Match quality label codes", "level": "basic", "concept": "Pattern matching and escaped wildcards",
+      "description": "The labels table has id integer and code text. Return code for every label beginning with QA_ (case-insensitive). The underscore is a literal character, not a wildcard, and nothing needs to follow it. Sort by id ascending.",
+      "starter": "-- Write your SELECT here.\n",
+      "examples": [{"given":"labels: (1,'QA_41'), (2,'qa_batch'), (3,'PK_9')","want":"[[\"QA_41\"],[\"qa_batch\"]]"}],
+      "public": [{"setup":"CREATE TABLE labels(id int PRIMARY KEY, code text); INSERT INTO labels VALUES (1,'QA_41'),(2,'qa_batch'),(3,'PK_9');","want":"[[\"QA_41\"],[\"qa_batch\"]]"}],
+      "hidden": [{"setup":"CREATE TABLE labels(id int PRIMARY KEY, code text); INSERT INTO labels VALUES (8,'QA_a'),(5,'QA_'),(3,'QA-1'),(2,'aQA_P'),(9,'qaX');","want":"[[\"QA_\"],[\"QA_a\"]]"}]
+    },
+    {
+      "id": "ticket-priority", "title": "Label ticket priorities", "level": "basic", "concept": "CASE expressions",
+      "description": "The tickets table has id integer and nullable waiting_minutes integer. Return id and a priority label: untriaged when waiting_minutes is NULL, urgent at 90 or more, normal at 30 through 89, and low below 30. Sort by id ascending.",
+      "starter": "-- Write your SELECT here.\n",
+      "examples": [{"given":"tickets: (1,110), (2,45), (3,5)","want":"[[1,\"urgent\"],[2,\"normal\"],[3,\"low\"]]"}],
+      "public": [{"setup":"CREATE TABLE tickets(id int PRIMARY KEY, waiting_minutes int); INSERT INTO tickets VALUES (1,110),(2,45),(3,5);","want":"[[1,\"urgent\"],[2,\"normal\"],[3,\"low\"]]"}],
+      "hidden": [{"setup":"CREATE TABLE tickets(id int PRIMARY KEY, waiting_minutes int); INSERT INTO tickets VALUES (5,29),(2,90),(3,30),(1,NULL),(4,89);","want":"[[1,\"untriaged\"],[2,\"urgent\"],[3,\"normal\"],[4,\"normal\"],[5,\"low\"]]"}]
+    },
+    {
+      "id": "display-label", "title": "Choose a display label", "level": "basic", "concept": "COALESCE, NULLIF, and trimming",
+      "description": "The profiles table has id integer, preferred_name text, and handle text. Trim surrounding spaces from both names. Return id and the first nonempty, non-NULL value from preferred_name, then handle, then the literal guest. Sort by id ascending.",
+      "starter": "-- Write your SELECT here.\n",
+      "examples": [{"given":"profiles: (1,'Mar', 'mar-work'), (2,NULL,'sky')","want":"[[1,\"Mar\"],[2,\"sky\"]]"}],
+      "public": [{"setup":"CREATE TABLE profiles(id int PRIMARY KEY, preferred_name text, handle text); INSERT INTO profiles VALUES (1,'Mar','mar-work'),(2,NULL,'sky');","want":"[[1,\"Mar\"],[2,\"sky\"]]"}],
+      "hidden": [{"setup":"CREATE TABLE profiles(id int PRIMARY KEY, preferred_name text, handle text); INSERT INTO profiles VALUES (1,'  ',' fern '),(2,'',NULL),(3,NULL,'  '),(4,' Stone ','st');","want":"[[1,\"fern\"],[2,\"guest\"],[3,\"guest\"],[4,\"Stone\"]]"}]
+    },
+    {
+      "id": "service-day", "title": "Find a day's service events", "level": "basic", "concept": "Date boundaries and timestamps",
+      "description": "The report_day table contains one row, day date. The events table has id integer and recorded_at timestamp without time zone. Return the ids of events on the report day, from its first midnight through but not including the next midnight. Sort by id ascending.",
+      "starter": "-- Write your SELECT here.\n",
+      "examples": [{"given":"report_day: 2026-03-10; events: (1,'2026-03-10 00:00'), (2,'2026-03-10 19:00'), (3,'2026-03-11 04:00')","want":"[[1],[2]]"}],
+      "public": [{"setup":"CREATE TABLE report_day(day date); INSERT INTO report_day VALUES ('2026-03-10'); CREATE TABLE events(id int PRIMARY KEY, recorded_at timestamp); INSERT INTO events VALUES (1,'2026-03-10 00:00'),(2,'2026-03-10 19:00'),(3,'2026-03-11 04:00');","want":"[[1],[2]]"}],
+      "hidden": [{"setup":"CREATE TABLE report_day(day date); INSERT INTO report_day VALUES ('2026-12-31'); CREATE TABLE events(id int PRIMARY KEY, recorded_at timestamp); INSERT INTO events VALUES (7,'2026-12-31 23:59:59.999999'),(3,'2027-01-01 00:00'),(4,'2026-12-30 23:59:59.999999'),(2,'2026-12-31 00:00');","want":"[[2],[7]]"}]
+    },
+    {
+      "id": "register-delivery", "title": "Register a delivery", "level": "basic", "concept": "INSERT and column defaults",
+      "description": "The deliveries table has id integer, recipient text, and status text with a database default. Insert delivery 8 for Cedar Lab, letting the database choose its default status. Leave existing deliveries unchanged. Submit one INSERT statement.",
+      "starter": "-- Write your INSERT here.\n",
+      "settings": "write",
+      "examples": [{"given":"The default status is queued; delivery (2,'Depot','sent') already exists.","want":"Delivery 8 is added for Cedar Lab with status queued; delivery 2 stays unchanged."}],
+      "public": [{"setup":"CREATE TABLE deliveries(id int PRIMARY KEY, recipient text, status text NOT NULL DEFAULT 'queued'); INSERT INTO deliveries VALUES (2,'Depot','sent'); GRANT INSERT ON deliveries TO learner; GRANT SELECT ON deliveries TO verifier;","check":"SELECT id,recipient,status FROM exercise.deliveries ORDER BY id","want":"[[2,\"Depot\",\"sent\"],[8,\"Cedar Lab\",\"queued\"]]"}],
+      "hidden": [{"setup":"CREATE TABLE deliveries(id int PRIMARY KEY, recipient text, status text NOT NULL DEFAULT 'awaiting-dock'); INSERT INTO deliveries VALUES (11,'North Pier','sent'); GRANT INSERT ON deliveries TO learner; GRANT SELECT ON deliveries TO verifier;","check":"SELECT id,recipient,status FROM exercise.deliveries ORDER BY id","want":"[[8,\"Cedar Lab\",\"awaiting-dock\"],[11,\"North Pier\",\"sent\"]]"}]
+    },
+    {
+      "id": "inspection-gaps", "title": "Find assets without a passing inspection", "level": "intermediate", "concept": "Correlated NOT EXISTS",
+      "description": "The assets table has id integer and name text. The inspections table has nullable asset_id integer and passed boolean. Return id and name for every asset with no passing inspection. Failed inspections and inspections with no asset do not count. Sort by asset id ascending.",
+      "starter": "-- Write your SELECT here.\n",
+      "examples": [{"given":"assets: (1,'Lift'), (2,'Gate'), (3,'Ramp'); inspections: (1,true), (2,false)","want":"[[2,\"Gate\"],[3,\"Ramp\"]]"}],
+      "public": [{"setup":"CREATE TABLE assets(id int PRIMARY KEY, name text); CREATE TABLE inspections(asset_id int, passed bool); INSERT INTO assets VALUES (1,'Lift'),(2,'Gate'),(3,'Ramp'); INSERT INTO inspections VALUES (1,true),(2,false);","want":"[[2,\"Gate\"],[3,\"Ramp\"]]"}],
+      "hidden": [{"setup":"CREATE TABLE assets(id int PRIMARY KEY, name text); CREATE TABLE inspections(asset_id int, passed bool); INSERT INTO assets VALUES (2,'Fan'),(7,'Ramp'),(4,'Light'); INSERT INTO inspections VALUES (NULL,true),(7,false),(7,true),(2,false);","want":"[[2,\"Fan\"],[4,\"Light\"]]"}]
+    },
+    {
+      "id": "depot-balance", "title": "Reconcile depot totals", "level": "intermediate", "concept": "CTEs and aggregating before joining",
+      "description": "The receipts and shipments tables each have depot text and units integer. Use CTEs to total each table separately. Return depot and net units (received minus shipped) for depots that received stock and have more than five net units. Missing shipments count as zero. Sort by depot ascending.",
+      "starter": "-- Write your WITH query here.\n",
+      "examples": [{"given":"receipts: ('east',12), ('west',6), ('south',5); shipments: ('east',4)","want":"[[\"east\",8],[\"west\",6]]"}],
+      "public": [{"setup":"CREATE TABLE receipts(depot text, units int); CREATE TABLE shipments(depot text, units int); INSERT INTO receipts VALUES ('east',12),('west',6),('south',5); INSERT INTO shipments VALUES ('east',4);","want":"[[\"east\",8],[\"west\",6]]"}],
+      "hidden": [{"setup":"CREATE TABLE receipts(depot text, units int); CREATE TABLE shipments(depot text, units int); INSERT INTO receipts VALUES ('dock',4),('dock',5),('hill',6),('pier',8); INSERT INTO shipments VALUES ('dock',1),('dock',1),('hill',1),('yard',3);","want":"[[\"dock\",7],[\"pier\",8]]"}]
+    },
+    {
+      "id": "combine-arrivals", "title": "Combine two arrival feeds", "level": "intermediate", "concept": "UNION ALL and duplicate rows",
+      "description": "The kiosk_arrivals and desk_arrivals tables each have site text and guests integer. Return site and guests from both tables as one feed. Keep every row, including identical records, because they count separate parties. Sort by site then guests ascending.",
+      "starter": "-- Write your SELECT here.\n",
+      "examples": [{"given":"kiosk_arrivals: ('annex',2), ('hall',3); desk_arrivals: ('hall',1)","want":"[[\"annex\",2],[\"hall\",1],[\"hall\",3]]"}],
+      "public": [{"setup":"CREATE TABLE kiosk_arrivals(site text, guests int); CREATE TABLE desk_arrivals(site text, guests int); INSERT INTO kiosk_arrivals VALUES ('annex',2),('hall',3); INSERT INTO desk_arrivals VALUES ('hall',1);","want":"[[\"annex\",2],[\"hall\",1],[\"hall\",3]]"}],
+      "hidden": [{"setup":"CREATE TABLE kiosk_arrivals(site text, guests int); CREATE TABLE desk_arrivals(site text, guests int); INSERT INTO kiosk_arrivals VALUES ('yard',3),('yard',3); INSERT INTO desk_arrivals VALUES ('yard',3),('shed',1);","want":"[[\"shed\",1],[\"yard\",3],[\"yard\",3],[\"yard\",3]]"}]
+    },
+    {
+      "id": "desk-counts", "title": "Count outcomes by desk", "level": "intermediate", "concept": "Filtered aggregates",
+      "description": "The requests table has desk text and nullable state text. Return desk, total requests, completed requests (state done), and unresolved requests (state open or NULL), in that order. Other states contribute only to the total. Include every desk present in the table. Use FILTER for the conditional counts. Sort by desk ascending.",
+      "starter": "-- Write your SELECT here.\n",
+      "examples": [{"given":"requests: ('east','done'), ('east','open'), ('west','done')","want":"[[\"east\",2,1,1],[\"west\",1,1,0]]"}],
+      "public": [{"setup":"CREATE TABLE requests(desk text, state text); INSERT INTO requests VALUES ('east','done'),('east','open'),('west','done');","want":"[[\"east\",2,1,1],[\"west\",1,1,0]]"}],
+      "hidden": [{"setup":"CREATE TABLE requests(desk text, state text); INSERT INTO requests VALUES ('rail',NULL),('rail','cancelled'),('rail','open'),('port','cancelled'),('yard','done'),('yard',NULL);","want":"[[\"port\",1,0,0],[\"rail\",3,0,2],[\"yard\",2,1,1]]"}]
+    },
+    {
+      "id": "close-old-tickets", "title": "Close eligible resolved tickets", "level": "intermediate", "concept": "Conditional UPDATE",
+      "description": "The tickets table has id integer, status text, and nullable resolved_on date. Change status to closed only for currently open tickets resolved strictly before 2026-05-01. Ticket dates must remain unchanged. Leave other rows untouched. Submit one UPDATE statement.",
+      "starter": "-- Write your UPDATE here.\n",
+      "settings": "write",
+      "examples": [{"given":"tickets: (1,'open','2026-04-28'), (2,'open',NULL)","want":"Only ticket 1 becomes closed."}],
+      "public": [{"setup":"CREATE TABLE tickets(id int PRIMARY KEY, status text, resolved_on date); INSERT INTO tickets VALUES (1,'open','2026-04-28'),(2,'open',NULL); GRANT UPDATE(status) ON tickets TO learner; GRANT SELECT ON tickets TO verifier;","check":"SELECT id,status,resolved_on FROM exercise.tickets ORDER BY id","want":"[[1,\"closed\",\"2026-04-28\"],[2,\"open\",null]]"}],
+      "hidden": [{"setup":"CREATE TABLE tickets(id int PRIMARY KEY, status text, resolved_on date); INSERT INTO tickets VALUES (9,'open','2026-05-01'),(2,'escalated','2026-04-12'),(5,'open','2026-04-30'),(7,'open','2026-05-02'); GRANT UPDATE(status) ON tickets TO learner; GRANT SELECT ON tickets TO verifier;","check":"SELECT id,status,resolved_on FROM exercise.tickets ORDER BY id","want":"[[2,\"escalated\",\"2026-04-12\"],[5,\"closed\",\"2026-04-30\"],[7,\"open\",\"2026-05-02\"],[9,\"open\",\"2026-05-01\"]]"}]
+    },
+    {
+      "id": "regional-ranks", "title": "Rank suppliers within each region", "level": "advanced", "concept": "Window partitions and DENSE_RANK",
+      "description": "The supplier_scores table has region text, supplier text, and score integer. Return region, supplier, and rank for every row. Rank the highest score first in each region; ties share the same rank, with no gaps after a tie. Sort by region, rank, and supplier ascending.",
+      "starter": "-- Write your SELECT here.\n",
+      "examples": [{"given":"supplier_scores: ('east','Aster',9), ('east','Birch',9), ('east','Cedar',8), ('west','Reed',4)","want":"[[\"east\",\"Aster\",1],[\"east\",\"Birch\",1],[\"east\",\"Cedar\",2],[\"west\",\"Reed\",1]]"}],
+      "public": [{"setup":"CREATE TABLE supplier_scores(region text,supplier text,score int); INSERT INTO supplier_scores VALUES ('east','Aster',9),('east','Birch',9),('east','Cedar',8),('west','Reed',4);","want":"[[\"east\",\"Aster\",1],[\"east\",\"Birch\",1],[\"east\",\"Cedar\",2],[\"west\",\"Reed\",1]]"}],
+      "hidden": [{"setup":"CREATE TABLE supplier_scores(region text,supplier text,score int); INSERT INTO supplier_scores VALUES ('south','Juniper',11),('north','Ash',5),('south','Holly',11),('north','Oak',9),('south','Birch',3),('north','Elm',5);","want":"[[\"north\",\"Oak\",1],[\"north\",\"Ash\",2],[\"north\",\"Elm\",2],[\"south\",\"Holly\",1],[\"south\",\"Juniper\",1],[\"south\",\"Birch\",2]]"}]
+    },
+    {
+      "id": "rolling-readings", "title": "Total the last three readings", "level": "advanced", "concept": "Ordered ROWS window frames",
+      "description": "The readings table has id integer, device text, recorded_at timestamp, and units integer. Return device, id, and the sum of units from this reading and the preceding two readings of that device, or fewer at the start. Order readings by recorded_at then id to break timestamp ties. Sort the result by device, recorded_at, and id ascending.",
+      "starter": "-- Write your SELECT here.\n",
+      "examples": [{"given":"One device alpha records units 3, 4, 5, and 7 in order, with ids 1 to 4.","want":"[[\"alpha\",1,3],[\"alpha\",2,7],[\"alpha\",3,12],[\"alpha\",4,16]]"}],
+      "public": [{"setup":"CREATE TABLE readings(id int PRIMARY KEY,device text,recorded_at timestamp,units int); INSERT INTO readings VALUES (1,'alpha','2026-06-01 09:00',3),(2,'alpha','2026-06-01 09:01',4),(3,'alpha','2026-06-01 09:02',5),(4,'alpha','2026-06-01 09:03',7);","want":"[[\"alpha\",1,3],[\"alpha\",2,7],[\"alpha\",3,12],[\"alpha\",4,16]]"}],
+      "hidden": [{"setup":"CREATE TABLE readings(id int PRIMARY KEY,device text,recorded_at timestamp,units int); INSERT INTO readings VALUES (5,'alpha','2026-06-01 09:30',9),(1,'alpha','2026-06-01 09:00',1),(2,'alpha','2026-06-01 09:30',4),(8,'alpha','2026-06-01 10:00',-2),(3,'beta','2026-06-01 09:15',6),(6,'beta','2026-06-01 09:16',2);","want":"[[\"alpha\",1,1],[\"alpha\",2,5],[\"alpha\",5,14],[\"alpha\",8,11],[\"beta\",3,6],[\"beta\",6,8]]"}]
+    },
+    {
+      "id": "reachable-stops", "title": "Find all reachable stops", "level": "advanced", "concept": "Recursive CTEs and cycles",
+      "description": "The connections table has from_stop text and to_stop text for one-way connections. The origin table holds one row, stop text. Return each reachable stop once, excluding the origin itself, no matter how many legs it takes. Connections can contain cycles and overlapping paths. Sort by stop ascending.",
+      "starter": "-- Write your WITH RECURSIVE query here.\n",
+      "examples": [{"given":"Origin dock; dock → yard, yard → hill, and pier → cove.","want":"[[\"hill\"],[\"yard\"]]"}],
+      "public": [{"setup":"CREATE TABLE origin(stop text); INSERT INTO origin VALUES ('dock'); CREATE TABLE connections(from_stop text,to_stop text); INSERT INTO connections VALUES ('dock','yard'),('yard','hill'),('pier','cove');","want":"[[\"hill\"],[\"yard\"]]"}],
+      "hidden": [{"setup":"CREATE TABLE origin(stop text); INSERT INTO origin VALUES ('gate'); CREATE TABLE connections(from_stop text,to_stop text); INSERT INTO connections VALUES ('gate','ridge'),('ridge','bend'),('bend','valley'),('valley','gate'),('gate','pier'),('pier','bend'),('yard','gate'),('bend','bend');","want":"[[\"bend\"],[\"pier\"],[\"ridge\"],[\"valley\"]]"}]
+    },
+    {
+      "id": "dispatch-items", "title": "Expand a JSONB dispatch into line items", "level": "advanced", "concept": "JSONB arrays, LATERAL, and ordinality",
+      "description": "The dispatches table has id integer and payload jsonb. Return id, sku as text, and quantity as an integer for every item in payload.items. Array elements always have sku and quantity. Missing, null, non-array, or empty items yield no rows. Keep duplicates. Sort by dispatch id and by each item's position in its original array.",
+      "starter": "-- Write your SELECT here.\n",
+      "examples": [{"given":"Dispatch 7 has items [{\"sku\":\"bolt\",\"quantity\":3},{\"sku\":\"nut\",\"quantity\":4}].","want":"[[7,\"bolt\",3],[7,\"nut\",4]]"}],
+      "public": [{"setup":"CREATE TABLE dispatches(id int PRIMARY KEY,payload jsonb); INSERT INTO dispatches VALUES (7,'{\"items\":[{\"sku\":\"bolt\",\"quantity\":3},{\"sku\":\"nut\",\"quantity\":4}]}');","want":"[[7,\"bolt\",3],[7,\"nut\",4]]"}],
+      "hidden": [{"setup":"CREATE TABLE dispatches(id int PRIMARY KEY,payload jsonb); INSERT INTO dispatches VALUES (2,'{}'),(9,'{\"items\":[{\"sku\":\"a\",\"quantity\":2}]}'),(3,'{\"items\":null}'),(4,'{\"items\":{}}'),(5,'{\"items\":[]}'),(1,'{\"items\":[{\"sku\":\"z\",\"quantity\":0},{\"sku\":\"a\",\"quantity\":5},{\"sku\":\"a\",\"quantity\":5}]}');","want":"[[1,\"z\",0],[1,\"a\",5],[1,\"a\",5],[9,\"a\",2]]"}]
+    },
+    {
+      "id": "booking-ranges", "title": "Prevent overlapping bookings", "level": "advanced", "concept": "Range types and exclusion constraints",
+      "description": "The bookings table represents one shared workbench and has slot tsrange NOT NULL. Add an exclusion constraint that disallows overlapping slots, including identical slots. Slots use half-open intervals: a slot starting exactly when another ends is allowed. Submit one ALTER TABLE statement; keep existing bookings.",
+      "starter": "-- Write your ALTER TABLE here.\n",
+      "settings": "ddl",
+      "examples": [{"given":"A booking occupies [09:00, 11:00).","want":"[10:00, 12:00) is rejected; [11:00, 12:00) is allowed."}],
+      "public": [{"setup_file":"checks/booking-ranges.sql","check":"SELECT judge.accept_booking(tsrange('2026-06-03 10:00','2026-06-03 12:00','[)'))","want":"[[false]]"}],
+      "hidden": [{"setup_file":"checks/booking-ranges.sql","check":"SELECT judge.accept_booking(tsrange('2026-06-03 11:00','2026-06-03 12:00','[)')), judge.accept_booking(tsrange('2026-06-03 08:00','2026-06-03 13:00','[)')), judge.accept_booking(tsrange('2026-06-03 09:00','2026-06-03 11:00','[)'))","want":"[[true,false,false]]"}]
+    },
+    {
+      "id": "ready-dispatch-index", "title": "Index the ready dispatch queue", "level": "beyond", "concept": "Partial multicolumn indexes and EXPLAIN",
+      "description": "The dispatch_jobs table has id integer, queue text, queued_at timestamp, and state text. Create a partial B-tree index named ready_dispatch_idx, with keys queue, queued_at, and id in that order, covering only rows where state is ready. The query it should serve is: SELECT id FROM dispatch_jobs WHERE queue = 'north' AND state = 'ready' ORDER BY queued_at, id LIMIT 10. Submit one CREATE INDEX statement. The check inspects the index definition and uses EXPLAIN to verify the lookup can use it without a sort.",
+      "starter": "-- Write your CREATE INDEX here.\n",
+      "examples": [{"given":"Most dispatch jobs are done. The lookup filters to one queue and state ready, then sorts by time and id.","want":"The partial index provides the rows in lookup order without a separate sort."}],
+      "public": [{"setup_file":"checks/ready-dispatch-index.sql","check":"SELECT EXISTS (SELECT 1 FROM pg_index i JOIN pg_class idx ON idx.oid = i.indexrelid JOIN pg_am am ON am.oid = idx.relam WHERE i.indrelid = 'exercise.dispatch_jobs'::regclass AND idx.relname = 'ready_dispatch_idx' AND am.amname = 'btree' AND i.indnkeyatts = 3 AND i.indpred IS NOT NULL AND pg_get_indexdef(i.indexrelid, 1, true) = 'queue' AND pg_get_indexdef(i.indexrelid, 2, true) = 'queued_at' AND pg_get_indexdef(i.indexrelid, 3, true) = 'id')","want":"[[true]]"}],
+      "hidden": [{"setup_file":"checks/ready-dispatch-index.sql","check":"SELECT judge.dispatch_uses_ready_index('ready'), NOT judge.dispatch_uses_ready_index('done'), NOT judge.dispatch_uses_ready_index('held')","want":"[[true,true,true]]"}]
+    },
+    {
+      "id": "batch-savepoint", "title": "Roll back one step of a batch", "level": "beyond", "concept": "Transactions and savepoints",
+      "description": "The empty batch_log table has a generated id, a label, and an automatically recorded transaction identifier. In a single transaction, insert intake, set a savepoint, insert trial, roll back to the savepoint, then insert dispatch and commit. Do not skip the trial insert; its generated id is consumed even when the row is rolled back. Insert only into the label column.",
+      "starter": "-- Write a transaction with a savepoint here.\n",
+      "settings": "script",
+      "examples": [{"given":"Insert intake, attempt and undo trial, then insert dispatch before committing.","want":"[[1,\"intake\"],[3,\"dispatch\"]]"}],
+      "public": [{"setup_file":"checks/batch-savepoint.sql","check":"SELECT id, label FROM exercise.batch_log ORDER BY id","want":"[[1,\"intake\"],[3,\"dispatch\"]]"}],
+      "hidden": [{"setup_file":"checks/batch-savepoint.sql","check":"SELECT COUNT(DISTINCT committed_by) = 1, (SELECT last_value = 3 FROM exercise.batch_log_id_seq) FROM exercise.batch_log","want":"[[true,true]]"}]
+    },
+    {
+      "id": "merge-device-readings", "title": "Apply fresh readings without overwriting newer data", "level": "beyond", "concept": "Conditional upsert and replay safety",
+      "description": "The latest_readings table has device text (primary key), observed_at timestamp, and value integer. The incoming_readings table has the same columns, at most one row per device. In one statement, insert unseen devices and replace an existing reading only when the incoming timestamp is strictly newer. Keep existing readings on ties and ignore older messages; replaying the same input must not change the result.",
+      "starter": "-- Write your INSERT ... ON CONFLICT here.\n",
+      "settings": "write",
+      "examples": [{"given":"A already has a 09:00 reading. Incoming has A at 10:00 with value 8 and new device B at 09:40 with value 2.","want":"A is updated to 10:00 with value 8; B is inserted."}],
+      "public": [{"setup":"CREATE TABLE latest_readings(device text PRIMARY KEY,observed_at timestamp,value int); CREATE TABLE incoming_readings(LIKE latest_readings INCLUDING ALL); INSERT INTO latest_readings VALUES ('A','2026-06-01 09:00',3); INSERT INTO incoming_readings VALUES ('A','2026-06-01 10:00',8),('B','2026-06-01 09:40',2); GRANT INSERT,UPDATE ON latest_readings TO learner; GRANT SELECT ON latest_readings TO verifier;","check":"SELECT device,observed_at,value FROM exercise.latest_readings ORDER BY device","want":"[[\"A\",\"2026-06-01 10:00:00\",8],[\"B\",\"2026-06-01 09:40:00\",2]]"}],
+      "hidden": [{"setup":"CREATE TABLE latest_readings(device text PRIMARY KEY,observed_at timestamp,value int); CREATE TABLE incoming_readings(LIKE latest_readings INCLUDING ALL); INSERT INTO latest_readings VALUES ('A','2026-06-01 10:30',8),('B','2026-06-01 09:00',5),('C','2026-06-01 11:00',7); INSERT INTO incoming_readings VALUES ('A','2026-06-01 10:00',99),('B','2026-06-01 09:00',99),('D','2026-06-01 08:50',2); GRANT INSERT,UPDATE ON latest_readings TO learner; GRANT SELECT ON latest_readings TO verifier;","check":"SELECT device,observed_at,value FROM exercise.latest_readings ORDER BY device","want":"[[\"A\",\"2026-06-01 10:30:00\",8],[\"B\",\"2026-06-01 09:00:00\",5],[\"C\",\"2026-06-01 11:00:00\",7],[\"D\",\"2026-06-01 08:50:00\",2]]"}]
+    },
+    {
+      "id": "zone-rollup", "title": "Build a refreshable delivery report", "level": "beyond", "concept": "Materialized views and refresh",
+      "description": "The deliveries table has zone text, status text, and units integer. Create a materialized view called zone_totals with columns zone and shipped_units. Include one row per zone with shipped deliveries only; shipped_units sums units from those deliveries. Populate or refresh the view so it can be read immediately. The grader will add new deliveries and refresh it to check that the definition remains correct.",
+      "starter": "-- Create and populate the materialized view here.\n",
+      "settings": "script",
+      "examples": [{"given":"deliveries: ('quay','shipped',3), ('quay','shipped',4), ('ridge','shipped',6)","want":"[[\"quay\",7],[\"ridge\",6]]"}],
+      "public": [{"setup_file":"checks/zone-rollup.sql","check":"SET ROLE learner; SELECT zone, shipped_units FROM exercise.zone_totals ORDER BY zone","want":"[[\"quay\",7],[\"ridge\",6]]"}],
+      "hidden": [{"setup_file":"checks/zone-rollup.sql","check":"INSERT INTO exercise.deliveries VALUES ('quay','shipped',2),('ridge','pending',8),('hill','pending',4),('yard','shipped',5); SET ROLE learner; REFRESH MATERIALIZED VIEW exercise.zone_totals; SELECT zone, shipped_units FROM exercise.zone_totals ORDER BY zone","want":"[[\"quay\",9],[\"ridge\",6],[\"yard\",5]]"}]
+    },
+    {
+      "id": "team-report-access", "title": "Give dock teams access to their own reports", "level": "beyond", "concept": "Row-level security and write checks",
+      "description": "The reports table has id integer, team_role name, and detail text. The two roles dock_east and dock_west already have table-level SELECT and UPDATE. Enable row-level security and add policies that let each role see and update its own rows only; an update must not reassign a row to the other role. Row ownership is recorded in team_role. Submit the ALTER TABLE and CREATE POLICY statements.",
+      "starter": "-- Enable row-level security and define the policies here.\n",
+      "settings": "script",
+      "examples": [{"given":"Reports 1 and 4 belong to dock_east; reports 2 and 3 belong to dock_west.","want":"dock_east sees only reports 1 and 4, can edit their details, and cannot hand them to dock_west."}],
+      "public": [{"setup_file":"checks/team-reports.sql","check":"SET ROLE dock_east; SELECT id FROM exercise.reports ORDER BY id","want":"[[1],[4]]"}],
+      "hidden": [
+        {"setup_file":"checks/team-reports.sql","check":"SET ROLE dock_west; SELECT id FROM exercise.reports ORDER BY id","want":"[[2],[3]]"},
+        {"setup_file":"checks/team-reports.sql","check":"SET ROLE dock_east; SELECT judge.can_edit_without_reassigning()","want":"[[true]]"}
+      ]
     }
   ]
 }

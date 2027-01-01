@@ -10,7 +10,7 @@ Manual practice is the default, with no AI hints. Enable **Go Assist** in the Go
 ## Current tracks
 
 - Go: 15 Basic, five Intermediate, five Advanced, and five Beyond challenges. The advanced sets include concurrency, fuzz-test authoring, and REST APIs with the standard library and Gin.
-- PostgreSQL: ten Basic challenges.
+- PostgreSQL: 15 Basic, five Intermediate, five Advanced, and five Beyond challenges, including window functions, JSONB, transactions, indexing, and row-level security.
 - Run checks the examples. Submit checks examples and hidden cases, and saves the last submission, attempt count, and solved status for signed-in users. You can browse and run examples without an account.
 - Spaced review is outside the current release.
 
@@ -92,7 +92,7 @@ See [Deploy Hone to Coolify](docs/coolify.md) for the Coolify settings and worke
 
 ## Add a track
 
-1. Create `tracks/<id>/track.json` using an existing track as a template. Pick a browser syntax ID, a filename, and a local runner image tag. Challenges have descriptions, starters, levels, examples, and server-only public and hidden checks. Use `setup_file` for a fixture stored relative to the track directory; only that check's setup is sent to its sandbox. Keep grading fixtures out of the sandbox image.
+1. Create `tracks/<id>/track.json` using an existing track as a template. Pick a browser syntax ID, a filename, and a local runner image tag. Challenges have descriptions, starters, levels, examples, and server-only public and hidden checks. Use `setup_file` for a fixture stored relative to the track directory; only that check's setup is sent to its sandbox. Keep grading fixtures out of the sandbox image. PostgreSQL queries are read-only by default; use `write` for one statement with an explicit state check or `script` for a multi-statement exercise, granting only the fixture privileges the task needs.
 2. Build a trusted image for the track and place it on the worker’s Docker daemon. Use `/work` for writes; the image must support UID/GID `10001` and must not declare any volumes. Preinstall compilers, runtimes, database tools, or framework dependencies in the image.
 3. Implement the image entry point: read the learner’s source from stdin; take `settings`, `input`, `setup`, and `check` as four positional arguments. Print the result on stdout (exit `0`), report learner errors on stderr (exit `10`), or report adapter/setup errors on stderr (exit `11`). Hone trims outer whitespace and compares stdout against `want`, which stays outside the sandbox.
 4. Restart the API and worker with the new manifest. Neither the API nor the UI needs a track-specific code change. Monaco uses plain text when no syntax definition is available.

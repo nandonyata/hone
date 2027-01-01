@@ -1,6 +1,6 @@
 # Hone
 
-Hone is a practice site for writing code and SQL by hand. Go has challenges from Basic through Beyond; PostgreSQL currently has Basic challenges. Review scheduling is out of scope for now.
+Hone is a practice site for writing code and SQL by hand. Go and PostgreSQL have challenges from Basic through Beyond. Review scheduling is out of scope for now.
 
 ## Repository map
 
