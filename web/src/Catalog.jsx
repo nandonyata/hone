@@ -23,7 +23,7 @@ export default function Catalog({ catalog, progress }) {
         <div className="hero-inner">
           <p className="eyebrow"><span className="status-dot" /> THE RECALL WORKSHOP</p>
           <h1>Practice by hand.<br /><span>Keep it sharp.</span></h1>
-          <p className="hero-description">Recall programming and database skills by writing real code from scratch. No autocomplete. No AI hints.</p>
+          <p className="hero-description">Recall programming and database skills by writing real code from scratch. Manual practice by default. No AI hints.</p>
           <div className="mt-7 flex flex-wrap items-center gap-4">
             <Link className="button button-primary hero-button" to={`/practice/${track.id}/${start.id}`}>Start practicing <ArrowRight size={17} /></Link>
             <a className="hero-secondary" href="#tracks">Explore tracks <ArrowDown size={15} /></a>

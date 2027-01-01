@@ -17,7 +17,7 @@ Hone is a practice site for writing code and SQL by hand. Go has challenges from
 ## Invariants
 
 - Run checks public examples and does not save progress. Submit requires login, runs hidden checks after the examples pass, and saves submission progress. A later failure does not unset a solved challenge.
-- Keep Monaco autocomplete and AI hints disabled. Keep grading fixtures and hidden results out of the public catalog; only sanitized pass/fail feedback is returned for hidden checks.
+- Keep manual mode as the default and AI hints disabled. Go Assist is opt-in and uses a local standard-library index. Keep grading fixtures and hidden results out of the public catalog; only sanitized pass/fail feedback is returned for hidden checks.
 - Keep tracks data-driven. Add a track under `tracks/` without adding track-specific branches to the API or UI. Follow the [adapter contract](README.md#add-a-track), and verify each new or changed challenge with a passing solution and a plausible incorrect one.
 - Code execution stays in the worker: a fresh gVisor (`runsc`) sandbox per check, no external network or app credentials, bounded resources, and a throwaway database for SQL checks. Preserve rate limits. Never fall back to `runc` for learner submissions.
 - `runsc` is installed on the host running the Docker daemon, not in the worker image. Build track images on that daemon. Keep `.env` and real credentials out of Git.

@@ -5,7 +5,7 @@ Hone is a practice site for keeping your programming and database skills sharp. 
 
 Work through challenges from basic syntax to advanced topics, build real things like REST APIs, and practice writing unit tests. Solved challenges come back for review, so what you've learned stays with you.
 
-No autocomplete, no AI hints. Just you and your code.
+Manual practice is the default, with no AI hints. Enable **Go Assist** in the Go editor for standard-library member suggestions and automatic imports. Type `fmt.` and choose a member to add `import "fmt"` if needed.
 
 ## Current tracks
 
@@ -68,6 +68,8 @@ docker compose ps
 ```
 
 Open [http://localhost:8080](http://localhost:8080). For UI development, run `npm ci` and `npm run dev` in `web/`; Vite forwards API requests to port 8080.
+
+When the Go track toolchain changes, regenerate the editor’s standard-library index using `go run ./web/tools/go-completions > web/src/goStdlib.json` from the repo root with that same Go version on Linux.
 
 ### If Run or Submit returns 503
 

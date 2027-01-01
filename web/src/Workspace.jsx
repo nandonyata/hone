@@ -4,6 +4,15 @@ import { ArrowLeft, ArrowRight, Check, ChevronRight, CircleAlert, Code2, LoaderC
 import { api, challengeKey } from './api'
 
 const Editor = lazy(() => import('./Editor'))
+const goAssistKey = 'hone.goAssist'
+
+function readGoAssist() {
+  try {
+    return localStorage.getItem(goAssistKey) === 'true'
+  } catch {
+    return false
+  }
+}
 
 export default function Workspace({ catalog, user, progress, onSave, onSignIn }) {
   const { trackId, challengeId } = useParams()
@@ -24,7 +33,20 @@ function Challenge({ track, index, user, progress, onSave, onSignIn }) {
   const [working, setWorking] = useState(null)
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
-  const source = draft ?? progress?.source ?? challenge.starter
+  const [goAssist, setGoAssist] = useState(readGoAssist)
+  const savedSource = progress?.source ?? challenge.starter
+  const source = draft ?? savedSource
+  const isGo = track.language === 'go'
+
+  function changeGoAssist(event) {
+    const enabled = event.target.checked
+    setGoAssist(enabled)
+    try {
+      localStorage.setItem(goAssistKey, String(enabled))
+    } catch {
+      // The toggle still works for the current editor when storage is unavailable.
+    }
+  }
 
   async function grade(action) {
     if (action === 'submit' && !user) {
@@ -76,10 +98,15 @@ function Challenge({ track, index, user, progress, onSave, onSignIn }) {
         <div className="workspace-panel workbench">
           <div className="editor-head">
             <span className="file-tab"><Code2 size={15} className="text-accent" /> {filename}</span>
-            <span className="hidden text-xs text-muted sm:inline">Manual mode</span>
+            {isGo ? (
+              <label className="flex shrink-0 cursor-pointer items-center gap-2 text-xs text-muted" title="Standard-library suggestions and automatic imports">
+                <input type="checkbox" className="size-4 accent-accent" checked={goAssist} onChange={changeGoAssist} />
+                Go Assist
+              </label>
+            ) : <span className="hidden text-xs text-muted sm:inline">Manual mode</span>}
           </div>
           <Suspense fallback={<div className="editor-host p-5 text-muted" role="status">Loading editor…</div>}>
-            <Editor source={source} language={track.language} filename={filename} onChange={setDraft} />
+            <Editor source={savedSource} language={track.language} filename={filename} onChange={setDraft} goAssist={isGo && goAssist} />
           </Suspense>
           <div className="editor-actions">
             <span className="hidden text-xs text-muted sm:inline">{user ? 'Submit to save progress' : 'Sign in to save progress'}</span>
