@@ -1,0 +1,20 @@
+package main
+
+import (
+	"slices"
+	"testing"
+)
+
+func TestEdge(t *testing.T) {
+	type label string
+	input := []label{"z", "a", "z", ""}
+	if got := UniqueFirst(input); !slices.Equal(got, []label{"z", "a", ""}) {
+		t.Errorf("got %v, want [z a \"\"]", got)
+	}
+	if !slices.Equal(input, []label{"z", "a", "z", ""}) {
+		t.Errorf("input changed: %v", input)
+	}
+	if got := UniqueFirst([]bool(nil)); len(got) != 0 {
+		t.Errorf("empty input: got %v", got)
+	}
+}

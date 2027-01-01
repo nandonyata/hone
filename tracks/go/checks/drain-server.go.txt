@@ -1,0 +1,72 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"testing"
+	"testing/synctest"
+	"time"
+)
+
+func TestEdge(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const grace = 2 * time.Second
+		stop, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		started := make(chan struct{})
+		drained := make(chan struct{})
+		exited := make(chan struct{})
+		result := make(chan error, 1)
+		go func() {
+			result <- DrainServer(stop, func() error {
+				close(started)
+				<-drained
+				time.Sleep(time.Second)
+				close(exited)
+				return http.ErrServerClosed
+			}, func(ctx context.Context) error {
+				deadline, ok := ctx.Deadline()
+				if ctx.Err() != nil || !ok || deadline.Sub(time.Now()) != grace {
+					t.Errorf("shutdown should receive a fresh context with a %v deadline", grace)
+				}
+				close(drained)
+				return ctx.Err()
+			}, grace)
+		}()
+		<-started
+		cancel()
+		if err := <-result; err != nil {
+			t.Errorf("got %v, want successful shutdown", err)
+		}
+		select {
+		case <-exited:
+		default:
+			t.Error("returned before the server finished")
+		}
+	})
+
+	synctest.Test(t, func(t *testing.T) {
+		stop, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		started := make(chan struct{})
+		release := make(chan struct{})
+		defer close(release)
+		result := make(chan error, 1)
+		go func() {
+			result <- DrainServer(stop, func() error {
+				close(started)
+				<-release
+				return http.ErrServerClosed
+			}, func(ctx context.Context) error {
+				<-ctx.Done()
+				return ctx.Err()
+			}, time.Second)
+		}()
+		<-started
+		cancel()
+		if err := <-result; !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("got %v, want deadline exceeded", err)
+		}
+	})
+}

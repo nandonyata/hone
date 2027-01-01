@@ -1,0 +1,40 @@
+package main
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+type brokenSnapshot struct{ err error }
+
+func (b brokenSnapshot) Read(p []byte) (int, error) {
+	return copy(p, "partial"), b.err
+}
+
+func TestEdge(t *testing.T) {
+	parent := t.TempDir()
+	path := filepath.Join(parent, "snapshot")
+	if err := os.WriteFile(path, []byte("previous"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	readError := errors.New("snapshot source failed")
+	if err := SaveSnapshot(path, brokenSnapshot{err: readError}); !errors.Is(err, readError) {
+		t.Errorf("got %v, want original read error", err)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != "previous" {
+		t.Errorf("failure changed existing snapshot: got %q, %v", got, err)
+	}
+	if err := SaveSnapshot(path, strings.NewReader("replacement")); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != "replacement" {
+		t.Errorf("replacement: got %q, %v", got, err)
+	}
+	entries, err := os.ReadDir(parent)
+	if err != nil || len(entries) != 1 {
+		t.Errorf("temporary files remain: got %v, %v", entries, err)
+	}
+}

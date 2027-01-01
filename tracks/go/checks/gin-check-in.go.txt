@@ -1,0 +1,39 @@
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+)
+
+func checkInRequest(router http.Handler, method, url, site, body string) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(method, url, strings.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("X-Site", site)
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, request)
+	return recorder
+}
+
+func TestEdge(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := NewCheckInRouter()
+	for _, tc := range []struct {
+		method, path, site, body string
+		want                     int
+	}{
+		{"GET", "/health", "", "", 200},
+		{"POST", "/v1/check-ins", "", `{"badge":"B-14","count":2}`, 400},
+		{"POST", "/v1/check-ins", "   ", `{"badge":"B-14","count":2}`, 400},
+		{"POST", "/v1/check-ins", "west", `{"badge":"X","count":2}`, 422},
+		{"POST", "/v1/check-ins", "west", `{"badge":"B-14","count":6}`, 422},
+		{"POST", "/v1/check-ins", "west", `{`, 422},
+	} {
+		if got := checkInRequest(router, tc.method, tc.path, tc.site, tc.body).Code; got != tc.want {
+			t.Errorf("%s %s site %q body %q: got %d, want %d", tc.method, tc.path, tc.site, tc.body, got, tc.want)
+		}
+	}
+}

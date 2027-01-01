@@ -1,0 +1,24 @@
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+func TestEdge(t *testing.T) {
+	calls := 0
+	handler := WithRequestID(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("X-Request-ID"); got != "caller-5" {
+			t.Errorf("handler saw %q, want caller-5", got)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}), func() string { calls++; return "wrong" })
+	req := httptest.NewRequest("GET", "/", nil)
+	req.Header.Set("X-Request-ID", "caller-5")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, req)
+	if got := response.Result().Header.Get("X-Request-ID"); got != "caller-5" || calls != 0 {
+		t.Errorf("response ID %q, generator called %d times; want caller-5 and no generation", got, calls)
+	}
+}

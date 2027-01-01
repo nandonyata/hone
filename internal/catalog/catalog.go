@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 )
 
 const MaxSource = 32 * 1024
@@ -18,10 +19,11 @@ var slug = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 var image = regexp.MustCompile(`^[a-z0-9][a-z0-9./:_@-]*$`)
 
 type Case struct {
-	Input string `json:"input"`
-	Setup string `json:"setup"`
-	Check string `json:"check"`
-	Want  string `json:"want"`
+	Input     string `json:"input"`
+	Setup     string `json:"setup"`
+	SetupFile string `json:"setup_file"`
+	Check     string `json:"check"`
+	Want      string `json:"want"`
 }
 
 type Example struct {
@@ -112,12 +114,38 @@ func load(files fs.FS) (*Catalog, error) {
 				return nil, fmt.Errorf("%s: invalid challenge %q", path, challenge.ID)
 			}
 			ids[challenge.ID] = true
+			for _, cases := range [][]Case{entry.Public, entry.Hidden} {
+				for i := range cases {
+					if err := loadSetup(files, track.ID, &cases[i]); err != nil {
+						return nil, fmt.Errorf("%s: challenge %q: %w", path, challenge.ID, err)
+					}
+				}
+			}
 			challenge.Settings, challenge.Public, challenge.Hidden = entry.Settings, entry.Public, entry.Hidden
 			track.Challenges = append(track.Challenges, challenge)
 		}
 		result.Tracks = append(result.Tracks, track)
 	}
 	return result, nil
+}
+
+func loadSetup(files fs.FS, track string, sample *Case) error {
+	if sample.SetupFile == "" {
+		return nil
+	}
+	if sample.Setup != "" || sample.SetupFile == "." || !fs.ValidPath(sample.SetupFile) {
+		return fmt.Errorf("invalid setup_file %q", sample.SetupFile)
+	}
+	data, err := fs.ReadFile(files, track+"/"+sample.SetupFile)
+	if err != nil {
+		return err
+	}
+	source := string(data)
+	if len(source) == 0 || len(source) > 64*1024 || strings.IndexByte(source, 0) >= 0 {
+		return fmt.Errorf("invalid setup file content in %q", sample.SetupFile)
+	}
+	sample.Setup = source
+	return nil
 }
 
 func (c *Catalog) Find(trackID, challengeID string) (*Track, *Challenge) {

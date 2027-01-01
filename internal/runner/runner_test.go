@@ -34,7 +34,11 @@ func TestChallengeSolutions(t *testing.T) {
 	for _, track := range judge.Catalog.Tracks {
 		for _, challenge := range track.Challenges {
 			t.Run(track.ID+"/"+challenge.ID, func(t *testing.T) {
-				pair, ok := solutions[track.ID+"/"+challenge.ID]
+				key := track.ID + "/" + challenge.ID
+				pair, ok := solutions[key]
+				if !ok {
+					pair, ok = advancedSolutions[key]
+				}
 				if !ok {
 					t.Fatal("missing reference/wrong pair")
 				}
@@ -117,7 +121,475 @@ func goProgram(imports, body string) string {
 	return "package main\nimport (" + imports + ")\nfunc main(){ " + body + " }\n"
 }
 
+var advancedSolutions = map[string][2]string{
+	"go/cancel-forward": mutation(forwardSolution, `select {
+				case out <- value:
+				case <-ctx.Done(): return
+				}`, `out <- value`),
+	"go/reserve-stock": mutation(stockSolution, "units > s.remaining", "units >= s.remaining"),
+	"go/map-jobs":      mutation(jobsSolution, "min(limit, len(jobs))", "min(limit+1, len(jobs))"),
+	"go/fuzz-label": {
+		`package main
+import ("strings"; "testing")
+func FuzzLabel(f *testing.F) {
+	for _, seed := range []string{"  BAY-4  ", "gate-3", "@dock", ""} { f.Add(seed) }
+	f.Fuzz(func(t *testing.T, input string) {
+		s := strings.TrimSpace(input)
+		valid := s != ""
+		for i := 0; i < len(s); i++ {
+			if !strings.ContainsRune("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-", rune(s[i])) {
+				valid = false
+			}
+		}
+		expected := ""
+		if valid { expected = strings.ToLower(s) }
+		if got, ok := NormalizeLabel(input); got != expected || ok != valid {
+			t.Errorf("got %q, %v; want %q, %v", got, ok, expected, valid)
+		}
+	})
+}`,
+		`package main
+import "testing"
+func FuzzLabel(f *testing.F) {
+	f.Add("")
+	f.Fuzz(func(t *testing.T, input string) {
+		if got, valid := NormalizeLabel(input); input == "" && (got != "" || valid) {
+			t.Error("accepted an empty label")
+		}
+	})
+}`,
+	},
+	"go/request-id":    mutation(requestIDSolution, `if id == "" {`, `if true {`),
+	"go/inventory-api": mutation(inventorySolution, "if _, exists := items[input.ID]; exists {", "if _, exists := items[input.ID]; !exists && input.ID == \"\" {"),
+	"go/gin-check-in":  mutation(ginSolution, "group.Use(func(c *gin.Context) {", "router.Use(func(c *gin.Context) {"),
+	"go/fetch-report":  mutation(reportSolution, "res.StatusCode != http.StatusServiceUnavailable", "res.StatusCode < http.StatusBadRequest"),
+	"go/save-snapshot": {
+		snapshotSolution,
+		`package main
+import ("io"; "os")
+func SaveSnapshot(path string, source io.Reader) error {
+	file, err := os.Create(path)
+	if err != nil { return err }
+	_, err = io.Copy(file, source)
+	closeErr := file.Close()
+	if err != nil { return err }
+	return closeErr
+}`,
+	},
+	"go/drain-server": mutation(shutdownSolution, "context.WithTimeout(context.Background(), grace)", "context.WithTimeout(stop, grace)"),
+}
+
+func mutation(source, original, replacement string) [2]string {
+	if strings.Count(source, original) != 1 {
+		panic("fixture mutation must match exactly once: " + original)
+	}
+	return [2]string{source, strings.Replace(source, original, replacement, 1)}
+}
+
+const forwardSolution = `package main
+import "context"
+
+func Forward(ctx context.Context, in <-chan int) <-chan int {
+	out := make(chan int)
+	go func() {
+		defer close(out)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case value, ok := <-in:
+				if !ok { return }
+				select {
+				case out <- value:
+				case <-ctx.Done(): return
+				}
+			}
+		}
+	}()
+	return out
+}`
+
+const stockSolution = `package main
+import "sync"
+
+type Stock struct {
+	mu sync.Mutex
+	remaining int
+}
+
+func NewStock(units int) *Stock { return &Stock{remaining: units} }
+
+func (s *Stock) Reserve(units int) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if units <= 0 || units > s.remaining { return false }
+	s.remaining -= units
+	return true
+}
+
+func (s *Stock) Remaining() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.remaining
+}`
+
+const jobsSolution = `package main
+import "sync"
+
+func MapJobs(jobs []int, limit int, work func(int) int) []int {
+	out := make([]int, len(jobs))
+	indexes := make(chan int)
+	var group sync.WaitGroup
+	for range min(limit, len(jobs)) {
+		group.Go(func() {
+			for i := range indexes { out[i] = work(jobs[i]) }
+		})
+	}
+	for i := range jobs { indexes <- i }
+	close(indexes)
+	group.Wait()
+	return out
+}`
+
+const requestIDSolution = `package main
+import "net/http"
+
+func WithRequestID(next http.Handler, newID func() string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id := r.Header.Get("X-Request-ID")
+		if id == "" {
+			id = newID()
+			r = r.Clone(r.Context())
+			r.Header.Set("X-Request-ID", id)
+		}
+		w.Header().Set("X-Request-ID", id)
+		next.ServeHTTP(w, r)
+	})
+}`
+
+const inventorySolution = `package main
+import ("encoding/json"; "net/http"; "io"; "strings"; "sync")
+
+type item struct {
+	ID string ` + "`json:\"id\"`" + `
+	Quantity *int ` + "`json:\"quantity\"`" + `
+}
+
+func validID(id string) bool {
+	if id == "" { return false }
+	for _, ch := range id {
+		if !strings.ContainsRune("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-", ch) { return false }
+	}
+	return true
+}
+
+func NewInventory() http.Handler {
+	router := http.NewServeMux()
+	items := make(map[string]item)
+	var mu sync.Mutex
+	write := func(w http.ResponseWriter, status int, value item) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		json.NewEncoder(w).Encode(value)
+	}
+	router.HandleFunc("POST /items", func(w http.ResponseWriter, r *http.Request) {
+		var input item
+		decoder := json.NewDecoder(r.Body)
+		if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF || !validID(input.ID) ||
+			input.Quantity == nil || *input.Quantity < 0 {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		mu.Lock()
+		if _, exists := items[input.ID]; exists {
+			mu.Unlock()
+			w.WriteHeader(http.StatusConflict)
+			return
+		}
+		items[input.ID] = input
+		mu.Unlock()
+		write(w, http.StatusCreated, input)
+	})
+	router.HandleFunc("GET /items/{id}", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		found, ok := items[r.PathValue("id")]
+		mu.Unlock()
+		if !ok {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		write(w, http.StatusOK, found)
+	})
+	return router
+}`
+
+const ginSolution = `package main
+import ("net/http"; "strings"; "github.com/gin-gonic/gin")
+
+type CheckIn struct {
+	Badge string ` + "`json:\"badge\" binding:\"required,min=3,max=12\"`" + `
+	Count int ` + "`json:\"count\" binding:\"required,min=1,max=5\"`" + `
+}
+
+func NewCheckInRouter() *gin.Engine {
+	router := gin.New()
+	group := router.Group("/v1")
+	group.Use(func(c *gin.Context) {
+		site := c.GetHeader("X-Site")
+		if strings.TrimSpace(site) == "" {
+			c.AbortWithStatus(http.StatusBadRequest)
+			return
+		}
+		c.Header("X-Site", site)
+		c.Next()
+	})
+	router.GET("/health", func(c *gin.Context) { c.Status(http.StatusOK) })
+	group.POST("/check-ins", func(c *gin.Context) {
+		var input CheckIn
+		if err := c.ShouldBindJSON(&input); err != nil {
+			c.Status(http.StatusUnprocessableEntity)
+			return
+		}
+		c.JSON(http.StatusCreated, input)
+	})
+	return router
+}`
+
+const reportSolution = `package main
+import ("context"; "fmt"; "io"; "net/http")
+
+func FetchReport(ctx context.Context, client *http.Client, url string, attempts int) (string, error) {
+	for range attempts {
+		if err := ctx.Err(); err != nil { return "", err }
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		if err != nil { return "", err }
+		res, err := client.Do(req)
+		if err != nil { return "", err }
+		if res.StatusCode == http.StatusOK {
+			data, err := io.ReadAll(res.Body)
+			res.Body.Close()
+			if err != nil { return "", err }
+			return string(data), nil
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusServiceUnavailable {
+			return "", fmt.Errorf("unexpected HTTP status %d", res.StatusCode)
+		}
+	}
+	if err := ctx.Err(); err != nil { return "", err }
+	return "", fmt.Errorf("retry budget exhausted")
+}`
+
+const snapshotSolution = `package main
+import ("io"; "os"; "path/filepath")
+
+func SaveSnapshot(path string, source io.Reader) error {
+	temp, err := os.CreateTemp(filepath.Dir(path), ".snapshot-*")
+	if err != nil { return err }
+	defer os.Remove(temp.Name())
+	_, err = io.Copy(temp, source)
+	closeErr := temp.Close()
+	if err != nil { return err }
+	if closeErr != nil { return closeErr }
+	return os.Rename(temp.Name(), path)
+}`
+
+const shutdownSolution = `package main
+import ("context"; "errors"; "net/http"; "time")
+
+func DrainServer(stop context.Context, serve func() error, shutdown func(context.Context) error, grace time.Duration) error {
+	done := make(chan error, 1)
+	go func() { done <- serve() }()
+	select {
+	case err := <-done:
+		return err
+	case <-stop.Done():
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), grace)
+	defer cancel()
+	if err := shutdown(ctx); err != nil { return err }
+	select {
+	case err := <-done:
+		if errors.Is(err, http.ErrServerClosed) { return nil }
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}`
+
 var solutions = map[string][2]string{
+	"go/weekly-totals": {
+		`package main
+func WeeklyTotals(entries []int) [7]int {
+	var counts [7]int
+	for _, day := range entries { counts[day]++ }
+	return counts
+}`,
+		`package main
+func WeeklyTotals(entries []int) [7]int {
+	var counts [7]int
+	for _, day := range entries { counts[day] = 1 }
+	return counts
+}`,
+	},
+	"go/ticket-action": {
+		`package main
+func TicketAction(code string) string {
+	switch code {
+	case "O": return "open"
+	case "R": return "reopen"
+	case "C": return "close"
+	default: return "unknown"
+	}
+}`,
+		`package main
+import "strings"
+func TicketAction(code string) string {
+	switch strings.ToUpper(code) {
+	case "O": return "open"
+	case "R": return "reopen"
+	case "C": return "close"
+	default: return "unknown"
+	}
+}`,
+	},
+	"go/label-ends": {
+		`package main
+func LabelEnds(label string) (string, string) {
+	runes := []rune(label)
+	if len(runes) == 0 { return "", "" }
+	return string(runes[0]), string(runes[len(runes)-1])
+}`,
+		`package main
+func LabelEnds(label string) (string, string) {
+	if len(label) == 0 { return "", "" }
+	return label[:1], label[len(label)-1:]
+}`,
+	},
+	"go/counter-method": {
+		`package main
+type Counter struct { Value int }
+func (c *Counter) Add(delta int) { c.Value += delta }`,
+		`package main
+type Counter struct { Value int }
+func (c Counter) Add(delta int) { c.Value += delta }`,
+	},
+	"go/operation-codes": {
+		`package main
+type Operation int
+const (
+	OperationHold Operation = iota
+	OperationShip
+	OperationCancel
+)`,
+		`package main
+type Operation int
+const (
+	OperationHold = iota
+	OperationShip
+	OperationCancel
+)`,
+	},
+	"go/display-config": {
+		`package main
+import ("encoding/json"; "errors"; "io")
+type Display struct { Locale string; PageSize int }
+func ParseDisplay(r io.Reader) (Display, error) {
+	var raw *struct {
+		Locale string ` + "`json:\"locale\"`" + `
+		PageSize *int ` + "`json:\"page_size\"`" + `
+	}
+	data, err := io.ReadAll(r)
+	if err != nil { return Display{}, err }
+	if err := json.Unmarshal(data, &raw); err != nil { return Display{}, err }
+	if raw == nil { return Display{}, errors.New("expected an object") }
+	result := Display{Locale: raw.Locale, PageSize: 20}
+	if result.Locale == "" { result.Locale = "en" }
+	if raw.PageSize != nil { result.PageSize = *raw.PageSize }
+	if result.PageSize < 1 || result.PageSize > 100 { return Display{}, errors.New("invalid page size") }
+	return result, nil
+}`,
+		`package main
+import ("encoding/json"; "io")
+type Display struct {
+	Locale string ` + "`json:\"locale\"`" + `
+	PageSize int ` + "`json:\"page_size\"`" + `
+}
+func ParseDisplay(r io.Reader) (Display, error) {
+	result := Display{Locale:"en", PageSize:20}
+	err := json.NewDecoder(r).Decode(&result)
+	return result, err
+}`,
+	},
+	"go/write-summary": {
+		`package main
+import ("fmt"; "io")
+func WriteSummary(w io.Writer, count int) error {
+	_, err := fmt.Fprintf(w, "Processed: %d\n", count)
+	return err
+}`,
+		`package main
+import ("fmt"; "io")
+func WriteSummary(w io.Writer, count int) error {
+	fmt.Fprintf(w, "Processed: %d\n", count)
+	return nil
+}`,
+	},
+	"go/room-errors": {
+		`package main
+import ("errors"; "fmt")
+var ErrRoomMissing = errors.New("room missing")
+func FindRoom(rooms map[string]int, name string) (int, error) {
+	if capacity, ok := rooms[name]; ok { return capacity, nil }
+	return 0, fmt.Errorf("room %q: %w", name, ErrRoomMissing)
+}`,
+		`package main
+import ("errors"; "fmt")
+var ErrRoomMissing = errors.New("room missing")
+func FindRoom(rooms map[string]int, name string) (int, error) {
+	if capacity, ok := rooms[name]; ok { return capacity, nil }
+	return 0, fmt.Errorf("room %q: %v", name, ErrRoomMissing)
+}`,
+	},
+	"go/double-stream": {
+		`package main
+func DoubleReadings(in <-chan int) <-chan int {
+	out := make(chan int)
+	go func() {
+		defer close(out)
+		for value := range in { out <- value * 2 }
+	}()
+	return out
+}`,
+		`package main
+func DoubleReadings(in <-chan int) <-chan int {
+	out := make(chan int)
+	go func() {
+		defer close(out)
+		for value := range in {
+			if value < 0 { continue }
+			out <- value * 2
+		}
+	}()
+	return out
+}`,
+	},
+	"go/unique-first": {
+		`package main
+func UniqueFirst[T comparable](values []T) []T {
+	seen := make(map[T]bool)
+	var out []T
+	for _, value := range values {
+		if !seen[value] { out = append(out, value); seen[value] = true }
+	}
+	return out
+}`,
+		`package main
+import "slices"
+func UniqueFirst[T comparable](values []T) []T {
+	return slices.Compact(slices.Clone(values))
+}`,
+	},
 	"go/hello": {
 		goProgram(`"fmt"`, `var name string; fmt.Scan(&name); fmt.Printf("Hello, %s!\n", name)`),
 		goProgram(`"fmt"`, `fmt.Println("Hello, Ada!")`),

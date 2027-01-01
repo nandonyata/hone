@@ -7,11 +7,12 @@ Work through challenges from basic syntax to advanced topics, build real things 
 
 No autocomplete, no AI hints. Just you and your code.
 
-## First release
+## Current tracks
 
-- Go and PostgreSQL, with ten Basic challenges each.
+- Go: 15 Basic, five Intermediate, five Advanced, and five Beyond challenges. The advanced sets include concurrency, fuzz-test authoring, and REST APIs with the standard library and Gin.
+- PostgreSQL: ten Basic challenges.
 - Run checks the examples. Submit checks examples and hidden cases, and saves the last submission, attempt count, and solved status for signed-in users. You can browse and run examples without an account.
-- The catalog supports Basic, Intermediate, Advanced, and Beyond. Additional challenge sets and spaced review are outside this release.
+- Spaced review is outside the current release.
 
 ## Start locally
 
@@ -87,7 +88,7 @@ Compose is for local development. For public hosting, keep the worker and its Do
 
 ## Add a track
 
-1. Create `tracks/<id>/track.json` using an existing track as a template. Pick a browser syntax ID, a filename, and a local runner image tag. Challenges have descriptions, starters, levels, examples, and server-only public and hidden checks.
+1. Create `tracks/<id>/track.json` using an existing track as a template. Pick a browser syntax ID, a filename, and a local runner image tag. Challenges have descriptions, starters, levels, examples, and server-only public and hidden checks. Use `setup_file` for a fixture stored relative to the track directory; only that check's setup is sent to its sandbox. Keep grading fixtures out of the sandbox image.
 2. Build a trusted image for the track and place it on the worker’s Docker daemon. Use `/work` for writes; the image must support UID/GID `10001` and must not declare any volumes. Preinstall compilers, runtimes, database tools, or framework dependencies in the image.
 3. Implement the image entry point: read the learner’s source from stdin; take `settings`, `input`, `setup`, and `check` as four positional arguments. Print the result on stdout (exit `0`), report learner errors on stderr (exit `10`), or report adapter/setup errors on stderr (exit `11`). Hone trims outer whitespace and compares stdout against `want`, which stays outside the sandbox.
 4. Restart the API and worker with the new manifest. Neither the API nor the UI needs a track-specific code change. Monaco uses plain text when no syntax definition is available.
@@ -101,4 +102,4 @@ HONE_TEST_DATABASE='postgres://…' go test -count=1 ./internal/web
 cd web && npm ci && npm run build
 ```
 
-The runner suite checks each of the 20 challenges with a reference solution and an incorrect solution. It also checks workspace isolation, networking, timeouts, and output limits. `HONE_TEST_RUNTIME=runc` is available for running the checked-in fixtures only when gVisor is unavailable; the live worker still requires `runsc`. Use a disposable application PostgreSQL database for the account integration test.
+The runner suite checks each challenge with a reference solution and an incorrect solution. It also checks workspace isolation, networking, timeouts, and output limits. `HONE_TEST_RUNTIME=runc` is available for running the checked-in fixtures only when gVisor is unavailable; the live worker still requires `runsc`. Use a disposable application PostgreSQL database for the account integration test.

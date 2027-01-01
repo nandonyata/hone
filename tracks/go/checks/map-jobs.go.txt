@@ -1,0 +1,39 @@
+package main
+
+import (
+	"slices"
+	"testing"
+	"testing/synctest"
+	"time"
+)
+
+func TestEdge(t *testing.T) {
+	if got := MapJobs(nil, 2, func(int) int { t.Fatal("unexpected work"); return 0 }); len(got) != 0 {
+		t.Errorf("empty input produced %v", got)
+	}
+	synctest.Test(t, func(t *testing.T) {
+		jobs := []int{3, 1, 2}
+		started := make(chan int, len(jobs))
+		release := make(chan struct{})
+		finish := make(chan []int, 1)
+		go func() {
+			finish <- MapJobs(jobs, 2, func(value int) int {
+				started <- value
+				<-release
+				time.Sleep(time.Duration(value) * time.Second)
+				return value * 10
+			})
+		}()
+		synctest.Wait()
+		if got := len(started); got != 2 {
+			t.Errorf("with limit 2, initially started %d jobs, want 2", got)
+		}
+		close(release)
+		if got := <-finish; !slices.Equal(got, []int{30, 10, 20}) {
+			t.Errorf("got %v, want results in input order [30 10 20]", got)
+		}
+		if got := len(started); got != len(jobs) {
+			t.Errorf("called work %d times, want %d", got, len(jobs))
+		}
+	})
+}

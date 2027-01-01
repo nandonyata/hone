@@ -1,0 +1,81 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+type reportTransport func(*http.Request) (*http.Response, error)
+
+func (transport reportTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	return transport(r)
+}
+
+type reportBody struct {
+	io.Reader
+	closed bool
+}
+
+func (b *reportBody) Close() error {
+	b.closed = true
+	return nil
+}
+
+func checkResponseBodies(t *testing.T) {
+	t.Helper()
+	first := &reportBody{Reader: strings.NewReader("busy")}
+	second := &reportBody{Reader: strings.NewReader("ready")}
+	calls := 0
+	client := &http.Client{Transport: reportTransport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		if r.Method != "GET" || r.URL.String() != "http://report.test/daily" {
+			t.Errorf("unexpected request: %s %v", r.Method, r.URL)
+		}
+		if calls == 1 {
+			return &http.Response{StatusCode: http.StatusServiceUnavailable, Body: first}, nil
+		}
+		if !first.closed {
+			t.Error("did not close the busy response body before retrying")
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: second}, nil
+	})}
+	got, err := FetchReport(t.Context(), client, "http://report.test/daily", 2)
+	if got != "ready" || err != nil || calls != 2 || !second.closed {
+		t.Errorf("got %q, %v, %d calls, body closed %v; want ready, nil, 2 calls, closed body", got, err, calls, second.closed)
+	}
+}
+
+func TestEdge(t *testing.T) {
+	checkResponseBodies(t)
+	for _, tc := range []struct{ status, calls int }{{503, 2}, {404, 1}} {
+		calls := 0
+		client := &http.Client{Transport: reportTransport(func(r *http.Request) (*http.Response, error) {
+			calls++
+			return &http.Response{StatusCode: tc.status, Body: io.NopCloser(strings.NewReader("no report"))}, nil
+		})}
+		if _, err := FetchReport(t.Context(), client, "http://report.test/daily", 2); err == nil || calls != tc.calls {
+			t.Errorf("status %d: got %v with %d calls, want an error with %d calls", tc.status, err, calls, tc.calls)
+		}
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	calls := 0
+	client := &http.Client{Transport: reportTransport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		done := r.Context().Done()
+		cancel()
+		select {
+		case <-done:
+		default:
+			t.Error("request did not inherit cancellation")
+		}
+		return &http.Response{StatusCode: 503, Body: io.NopCloser(strings.NewReader("busy"))}, nil
+	})}
+	if _, err := FetchReport(ctx, client, "http://report.test/daily", 3); !errors.Is(err, context.Canceled) || calls != 1 {
+		t.Errorf("cancelled request: got %v with %d calls; want context.Canceled with 1 call", err, calls)
+	}
+}

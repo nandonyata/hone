@@ -1,0 +1,33 @@
+package main
+
+import (
+	"slices"
+	"testing"
+	"testing/synctest"
+)
+
+func TestEdge(t *testing.T) {
+	checkDoubles(t, []int{0, -3, -3}, []int{0, -6, -6})
+	checkDoubles(t, nil, nil)
+}
+
+func checkDoubles(t *testing.T, input, want []int) {
+	t.Helper()
+	synctest.Test(t, func(t *testing.T) {
+		in := make(chan int)
+		out := DoubleReadings(in)
+		go func() {
+			defer close(in)
+			for _, value := range input {
+				in <- value
+			}
+		}()
+		var got []int
+		for value := range out {
+			got = append(got, value)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("got %v, want %v", got, want)
+		}
+	})
+}

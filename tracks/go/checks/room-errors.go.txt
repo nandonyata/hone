@@ -1,0 +1,16 @@
+package main
+
+import (
+	"errors"
+	"strings"
+	"testing"
+)
+
+func TestEdge(t *testing.T) {
+	if got, err := FindRoom(map[string]int{"storage": 0}, "storage"); err != nil || got != 0 {
+		t.Errorf("zero-capacity room: got %d, %v", got, err)
+	}
+	if _, err := FindRoom(nil, "cedar"); !errors.Is(err, ErrRoomMissing) || !strings.Contains(err.Error(), "cedar") {
+		t.Errorf("missing room: got %v, want a wrapped ErrRoomMissing mentioning cedar", err)
+	}
+}

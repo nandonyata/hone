@@ -1,0 +1,13 @@
+package main
+
+import "testing"
+
+func TestEdge(t *testing.T) {
+	for _, tc := range []struct{ label, first, last string }{
+		{"éclair🐝", "é", "🐝"}, {"雪", "雪", "雪"}, {"", "", ""},
+	} {
+		if first, last := LabelEnds(tc.label); first != tc.first || last != tc.last {
+			t.Errorf("%q: got %q and %q, want %q and %q", tc.label, first, last, tc.first, tc.last)
+		}
+	}
+}

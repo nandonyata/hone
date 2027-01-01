@@ -1,0 +1,43 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func inventoryRequest(handler http.Handler, method, path, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, req)
+	return response
+}
+
+func TestEdge(t *testing.T) {
+	handler := NewInventory()
+	for _, tc := range []struct {
+		method, path, body string
+		want               int
+	}{
+		{"GET", "/items/sling", "", 404},
+		{"POST", "/items", `{"id":"sling","quantity":0}`, 201},
+		{"POST", "/items", `{"id":"sling","quantity":9}`, 409},
+		{"POST", "/items", `{"id":"rope","quantity":-1}`, 400},
+		{"POST", "/items", `{"id":"bad/id","quantity":1}`, 400},
+		{"POST", "/items", `{"id":"rope"}`, 400},
+		{"POST", "/items", `{"id":"rope","quantity":1} {}`, 400},
+		{"GET", "/items/rope", "", 404},
+	} {
+		if got := inventoryRequest(handler, tc.method, tc.path, tc.body).Code; got != tc.want {
+			t.Errorf("%s %s %s: got %d, want %d", tc.method, tc.path, tc.body, got, tc.want)
+		}
+	}
+	response := inventoryRequest(handler, "GET", "/items/sling", "")
+	var got map[string]any
+	if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil || got["quantity"] != float64(0) {
+		t.Errorf("duplicate must not replace existing quantity: %s", response.Body.String())
+	}
+}

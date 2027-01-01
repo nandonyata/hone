@@ -1,0 +1,12 @@
+package main
+
+import "testing"
+
+func TestEdge(t *testing.T) {
+	if got := WeeklyTotals(nil); got != [7]int{} {
+		t.Errorf("no readings: got %v", got)
+	}
+	if got := WeeklyTotals([]int{6, 6, 6}); got != [7]int{0, 0, 0, 0, 0, 0, 3} {
+		t.Errorf("last day counts: got %v", got)
+	}
+}

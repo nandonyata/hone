@@ -1,0 +1,34 @@
+package main
+
+import (
+	"context"
+	"testing"
+	"testing/synctest"
+	"time"
+)
+
+func TestEdge(t *testing.T) {
+	for _, sendPending := range []bool{false, true} {
+		synctest.Test(t, func(t *testing.T) {
+			in := make(chan int, 1)
+			if sendPending {
+				in <- 82
+			}
+			defer close(in)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			out := Forward(ctx, in)
+			synctest.Wait()
+			cancel()
+			synctest.Wait()
+			select {
+			case _, ok := <-out:
+				if ok {
+					t.Errorf("delivered a value after cancellation (send pending: %v)", sendPending)
+				}
+			case <-time.After(time.Second):
+				t.Errorf("output remained open after cancellation (send pending: %v)", sendPending)
+			}
+		})
+	}
+}

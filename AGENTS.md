@@ -1,6 +1,6 @@
 # Hone
 
-Hone is a practice site for writing code and SQL by hand. The current release ships 10 Basic challenges each for Go and PostgreSQL. The catalog supports Basic, Intermediate, Advanced, and Beyond. Review scheduling is out of scope for now.
+Hone is a practice site for writing code and SQL by hand. Go has challenges from Basic through Beyond; PostgreSQL currently has Basic challenges. Review scheduling is out of scope for now.
 
 ## Repository map
 
@@ -11,7 +11,7 @@ Hone is a practice site for writing code and SQL by hand. The current release sh
 | `internal/web/` | HTTP API, rate limits, accounts, sessions, progress, and the app PostgreSQL schema. |
 | `internal/catalog/` | Loads and validates versioned track manifests; defines the public catalog response. |
 | `internal/runner/` | Authenticated API-to-worker transport, Docker sandbox lifecycle, and grading. Reference and incorrect solutions live in `runner_test.go`. |
-| `tracks/<id>/` | A `track.json` manifest, a Dockerfile, and the grading adapter for one language or database. |
+| `tracks/<id>/` | A `track.json` manifest, a Dockerfile, grading fixtures, and an adapter for one language or database. |
 | `compose.yaml`, `Dockerfile`, `.env.example` | Local Docker setup. The API serves the built frontend. |
 
 ## Invariants

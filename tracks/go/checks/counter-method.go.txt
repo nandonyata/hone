@@ -1,0 +1,14 @@
+package main
+
+import "testing"
+
+func TestEdge(t *testing.T) {
+	var counter Counter
+	alias := &counter
+	counter.Add(6)
+	alias.Add(-8)
+	counter.Add(0)
+	if counter.Value != -2 {
+		t.Errorf("got %d after Add(6), Add(-8), Add(0), want -2", counter.Value)
+	}
+}

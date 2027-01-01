@@ -1,0 +1,18 @@
+package main
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestEdge(t *testing.T) {
+	config, err := ParseDisplay(strings.NewReader(`{"page_size":100}`))
+	if err != nil || config != (Display{Locale: "en", PageSize: 100}) {
+		t.Errorf("got %+v, %v; want en and page size 100", config, err)
+	}
+	for _, input := range []string{`{"page_size":0}`, `{"page_size":101}`, `{"locale":3}`, `{} {}`, `null`, `{`} {
+		if _, err := ParseDisplay(strings.NewReader(input)); err == nil {
+			t.Errorf("expected error for %q", input)
+		}
+	}
+}

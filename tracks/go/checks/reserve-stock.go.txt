@@ -1,0 +1,28 @@
+package main
+
+import (
+	"sync"
+	"sync/atomic"
+	"testing"
+)
+
+func TestEdge(t *testing.T) {
+	stock := NewStock(12)
+	if stock.Reserve(0) || stock.Reserve(-1) {
+		t.Error("nonpositive reservations must be rejected")
+	}
+	var accepted atomic.Int32
+	var group sync.WaitGroup
+	for range 30 {
+		group.Go(func() {
+			if stock.Reserve(2) {
+				accepted.Add(1)
+			}
+			stock.Remaining()
+		})
+	}
+	group.Wait()
+	if accepted.Load() != 6 || stock.Remaining() != 0 {
+		t.Errorf("got %d successful reservations, %d left; want 6 successful, 0 left", accepted.Load(), stock.Remaining())
+	}
+}

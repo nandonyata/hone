@@ -1,0 +1,17 @@
+package main
+
+import (
+	"errors"
+	"testing"
+)
+
+type failedWriter struct{ err error }
+
+func (w failedWriter) Write([]byte) (int, error) { return 0, w.err }
+
+func TestEdge(t *testing.T) {
+	failure := errors.New("log unavailable")
+	if err := WriteSummary(failedWriter{err: failure}, 0); !errors.Is(err, failure) {
+		t.Errorf("got %v, want original writer error", err)
+	}
+}

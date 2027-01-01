@@ -1,0 +1,14 @@
+package main
+
+import "testing"
+
+// Using these in constant expressions also checks that they are constants.
+const holdCode, shipCode, cancelCode = OperationHold, OperationShip, OperationCancel
+
+func TestEdge(t *testing.T) {
+	for _, code := range []any{holdCode, shipCode, cancelCode} {
+		if _, ok := code.(Operation); !ok {
+			t.Errorf("%v has type %T, want Operation", code, code)
+		}
+	}
+}

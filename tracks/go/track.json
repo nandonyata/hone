@@ -91,6 +91,190 @@
         {"setup":"package main\nfunc Clamp(n, low, high int) int { if n > high { return high }; return n }\n","want":"FAIL"},
         {"setup":"package main\nfunc Clamp(n, low, high int) int { if n < low { return low }; return n }\n","want":"FAIL"}
       ]
+    },
+    {
+      "id": "weekly-totals", "title": "Tally a week of readings", "level": "basic", "concept": "Fixed-size arrays",
+      "description": "Implement WeeklyTotals. Each entry is the zero-based day of one reading, between 0 and 6 inclusive. Return a seven-element array whose slot for each day contains the number of readings that day.",
+      "starter": "package main\n\nfunc WeeklyTotals(entries []int) [7]int {\n\treturn [7]int{}\n}\n",
+      "settings": "check",
+      "examples": [{"given":"WeeklyTotals([]int{0, 2, 2, 6})","want":"[7]int{1, 0, 2, 0, 0, 0, 1}"}],
+      "public": [{"input":"TestExample","setup":"package main\nimport \"testing\"\nfunc TestExample(t *testing.T) { if got := WeeklyTotals([]int{0,2,2,6}); got != [7]int{1,0,2,0,0,0,1} { t.Errorf(\"weekly counts: got %v\", got) } }\n","want":"PASS"}],
+      "hidden": [{"input":"TestEdge","setup_file":"checks/weekly-totals.go.txt","want":"PASS"}]
+    },
+    {
+      "id": "ticket-action", "title": "Dispatch a ticket action", "level": "basic", "concept": "Switch statements",
+      "description": "Implement TicketAction using a switch. Return open for O, reopen for R, close for C, and unknown for everything else. Codes are case-sensitive.",
+      "starter": "package main\n\nfunc TicketAction(code string) string {\n\treturn \"\"\n}\n",
+      "settings": "check",
+      "examples": [{"given":"TicketAction(\"O\")","want":"\"open\""}],
+      "public": [{"input":"TestExample","setup":"package main\nimport \"testing\"\nfunc TestExample(t *testing.T) { if got := TicketAction(\"O\"); got != \"open\" { t.Errorf(\"O: got %q, want open\", got) } }\n","want":"PASS"}],
+      "hidden": [{"input":"TestEdge","setup_file":"checks/ticket-action.go.txt","want":"PASS"}]
+    },
+    {
+      "id": "label-ends", "title": "Read both ends of a label", "level": "basic", "concept": "Runes and UTF-8",
+      "description": "Implement LabelEnds. Return the first and last Unicode code points as strings, not their first and last bytes. A one-rune label returns that rune twice; an empty label returns two empty strings. Input is valid UTF-8.",
+      "starter": "package main\n\nfunc LabelEnds(label string) (string, string) {\n\treturn \"\", \"\"\n}\n",
+      "settings": "check",
+      "examples": [{"given":"LabelEnds(\"yard\")","want":"\"y\", \"d\""}],
+      "public": [{"input":"TestExample","setup":"package main\nimport \"testing\"\nfunc TestExample(t *testing.T) { if first,last := LabelEnds(\"yard\"); first != \"y\" || last != \"d\" { t.Errorf(\"yard: got %q and %q, want y and d\", first,last) } }\n","want":"PASS"}],
+      "hidden": [{"input":"TestEdge","setup_file":"checks/label-ends.go.txt","want":"PASS"}]
+    },
+    {
+      "id": "counter-method", "title": "Update a counter in place", "level": "basic", "concept": "Pointer receivers",
+      "description": "Add a method Add(delta int) to *Counter. It increases Value by delta, which may be positive, negative, or zero. Calls through different pointers to the same counter must update the same value.",
+      "starter": "package main\n\ntype Counter struct { Value int }\n\nfunc (c *Counter) Add(delta int) {\n}\n",
+      "settings": "check",
+      "examples": [{"given":"c := Counter{Value: 4}; c.Add(3)","want":"c.Value is 7"}],
+      "public": [{"input":"TestExample","setup":"package main\nimport \"testing\"\nfunc TestExample(t *testing.T) { counter:=Counter{Value:4}; counter.Add(3); if counter.Value != 7 { t.Errorf(\"got %d after Add(3), want 7\", counter.Value) } }\n","want":"PASS"}],
+      "hidden": [{"input":"TestEdge","setup_file":"checks/counter-method.go.txt","want":"PASS"}]
+    },
+    {
+      "id": "operation-codes", "title": "Define warehouse operation codes", "level": "basic", "concept": "Typed constants and iota",
+      "description": "Declare three constants using iota in order: OperationHold, OperationShip, and OperationCancel, with values 0, 1, and 2. All three constants must have type Operation.",
+      "starter": "package main\n\ntype Operation int\n",
+      "settings": "check",
+      "examples": [{"given":"OperationHold, OperationShip, OperationCancel","want":"0, 1, 2, each typed as Operation"}],
+      "public": [{"input":"TestExample","setup":"package main\nimport \"testing\"\nfunc TestExample(t *testing.T) { if OperationHold != 0 || OperationShip != 1 || OperationCancel != 2 { t.Errorf(\"got %v, %v, %v; want 0, 1, 2\", OperationHold,OperationShip,OperationCancel) } }\n","want":"PASS"}],
+      "hidden": [{"input":"TestEdge","setup_file":"checks/operation-codes.go.txt","want":"PASS"}]
+    },
+    {
+      "id": "display-config", "title": "Read a display configuration", "level": "intermediate", "concept": "JSON decoding and defaults",
+      "description": "Implement ParseDisplay. Read exactly one JSON object from r. The optional locale defaults to en when omitted or empty; the optional page_size defaults to 20 when omitted. An explicit page_size must be an integer from 1 to 100. Ignore unknown keys. Return an error for malformed JSON, null, trailing JSON values, or invalid field types or values. You may treat a null field as omitted.",
+      "starter": "package main\n\nimport \"io\"\n\ntype Display struct {\n\tLocale string\n\tPageSize int\n}\n\nfunc ParseDisplay(r io.Reader) (Display, error) {\n\treturn Display{}, nil\n}\n",
+      "settings": "check",
+      "examples": [{"given":"{\"locale\":\"fr\"}","want":"Display{Locale: \"fr\", PageSize: 20}"}],
+      "public": [{"input":"TestExample","setup":"package main\nimport (\"strings\"; \"testing\")\nfunc TestExample(t *testing.T) { config,err:=ParseDisplay(strings.NewReader(`{\"locale\":\"fr\"}`)); if err != nil || config != (Display{Locale:\"fr\",PageSize:20}) { t.Errorf(\"got %+v, %v; want fr and page size 20\", config,err) } }\n","want":"PASS"}],
+      "hidden": [{"input":"TestEdge","setup_file":"checks/display-config.go.txt","want":"PASS"}]
+    },
+    {
+      "id": "write-summary", "title": "Send a summary to a writer", "level": "intermediate", "concept": "Interfaces and io.Writer",
+      "description": "Implement WriteSummary. Write Processed: N followed by one newline to the supplied io.Writer. Use its error result so the caller can identify the original write error with errors.Is.",
+      "starter": "package main\n\nimport \"io\"\n\nfunc WriteSummary(w io.Writer, count int) error {\n\treturn nil\n}\n",
+      "settings": "check",
+      "examples": [{"given":"WriteSummary(w, 3)","want":"w receives \"Processed: 3\\n\""}],
+      "public": [{"input":"TestExample","setup":"package main\nimport (\"strings\"; \"testing\")\nfunc TestExample(t *testing.T) { var out strings.Builder; if err:=WriteSummary(&out,3); err != nil || out.String() != \"Processed: 3\\n\" { t.Errorf(\"got %q and %v\", out.String(),err) } }\n","want":"PASS"}],
+      "hidden": [{"input":"TestEdge","setup_file":"checks/write-summary.go.txt","want":"PASS"}]
+    },
+    {
+      "id": "room-errors", "title": "Keep the room lookup error", "level": "intermediate", "concept": "Wrapped errors",
+      "description": "Implement FindRoom. Return the stored capacity for an existing room, including a capacity of zero. For a missing room, return zero and an error that mentions its name and wraps ErrRoomMissing. A caller must be able to recognize the sentinel with errors.Is.",
+      "starter": "package main\n\nimport \"errors\"\n\nvar ErrRoomMissing = errors.New(\"room missing\")\n\nfunc FindRoom(rooms map[string]int, name string) (int, error) {\n\treturn 0, nil\n}\n",
+      "settings": "check",
+      "examples": [{"given":"FindRoom(map[string]int{\"birch\": 4}, \"birch\")","want":"4, nil"}],
+      "public": [{"input":"TestExample","setup":"package main\nimport \"testing\"\nfunc TestExample(t *testing.T) { if got,err:=FindRoom(map[string]int{\"birch\":4},\"birch\"); got != 4 || err != nil { t.Errorf(\"got %d, %v; want 4, nil\", got,err) } }\n","want":"PASS"}],
+      "hidden": [{"input":"TestEdge","setup_file":"checks/room-errors.go.txt","want":"PASS"}]
+    },
+    {
+      "id": "double-stream", "title": "Double a stream of readings", "level": "intermediate", "concept": "Goroutines and channels",
+      "description": "Implement DoubleReadings. Return an output channel immediately, even if the input has not received a value yet. A goroutine should read input values and send their doubles in order. Close the output after the input closes and all doubles have been sent. Do not close the input.",
+      "starter": "package main\n\nfunc DoubleReadings(in <-chan int) <-chan int {\n\treturn nil\n}\n",
+      "settings": "check",
+      "examples": [{"given":"in sends 1 and 4, then closes","want":"out sends 2 and 8, then closes"}],
+      "public": [{"input":"TestExample","setup":"package main\nimport (\"slices\"; \"testing\")\nfunc TestExample(t *testing.T) { in:=make(chan int,2); in<-1; in<-4; close(in); var got []int; for value:=range DoubleReadings(in) { got=append(got,value) }; if !slices.Equal(got,[]int{2,8}) { t.Errorf(\"got %v, want [2 8]\",got) } }\n","want":"PASS"}],
+      "hidden": [{"input":"TestEdge","setup_file":"checks/double-stream.go.txt","want":"PASS"}]
+    },
+    {
+      "id": "unique-first", "title": "Keep the first occurrence", "level": "intermediate", "concept": "Generic functions and comparable constraints",
+      "description": "Implement UniqueFirst for any comparable element type. Return each distinct value once, ordered by its first occurrence. Do not modify the input slice. An empty input yields a result of length zero.",
+      "starter": "package main\n\nfunc UniqueFirst[T comparable](values []T) []T {\n\treturn nil\n}\n",
+      "settings": "check",
+      "examples": [{"given":"UniqueFirst([]int{4, 4, 1})","want":"[]int{4, 1}"}],
+      "public": [{"input":"TestExample","setup":"package main\nimport (\"slices\"; \"testing\")\nfunc TestExample(t *testing.T) { if got:=UniqueFirst([]int{4,4,1}); !slices.Equal(got,[]int{4,1}) { t.Errorf(\"got %v, want [4 1]\",got) } }\n","want":"PASS"}],
+      "hidden": [{"input":"TestEdge","setup_file":"checks/unique-first.go.txt","want":"PASS"}]
+    },
+    {
+      "id": "cancel-forward", "title": "Cancel a stalled stream", "level": "advanced", "concept": "Context cancellation and select",
+      "description": "Implement Forward. Return an output channel immediately and forward input values in order. The goroutine must close the output when the input closes or the context is cancelled. Cancellation must unblock it whether it is waiting to receive or waiting to send to a downstream reader. Do not close the input.",
+      "starter": "package main\n\nimport \"context\"\n\nfunc Forward(ctx context.Context, in <-chan int) <-chan int {\n\treturn nil\n}\n",
+      "settings": "check",
+      "examples": [{"given":"in sends 41 and closes, with no cancellation","want":"out sends 41 and closes"}],
+      "public": [{"input":"TestExample","setup":"package main\nimport (\"context\"; \"testing\")\nfunc TestExample(t *testing.T) { in:=make(chan int,1); in<-41; close(in); out:=Forward(context.Background(),in); if got,ok:=<-out; !ok || got != 41 { t.Errorf(\"got %d, %v; want 41, true\",got,ok) }; if _,ok:=<-out; ok { t.Error(\"output should close\") } }\n","want":"PASS"}],
+      "hidden": [{"input":"TestEdge","setup_file":"checks/cancel-forward.go.txt","want":"PASS"}]
+    },
+    {
+      "id": "reserve-stock", "title": "Reserve stock concurrently", "level": "advanced", "concept": "Mutex-protected state",
+      "description": "Implement a concurrency-safe Stock initialized with a nonnegative number of units. Reserve removes the requested units and returns true if the request is positive and enough units remain. Otherwise it returns false with no change. Remaining returns the current stock. Make the availability check and update a single protected operation.",
+      "starter": "package main\n\ntype Stock struct{}\n\nfunc NewStock(units int) *Stock { return &Stock{} }\nfunc (s *Stock) Reserve(units int) bool { return false }\nfunc (s *Stock) Remaining() int { return 0 }\n",
+      "settings": "check",
+      "examples": [{"given":"Start with 8 units, reserve 3, then try to reserve 6","want":"true, false; 5 units remain"}],
+      "public": [{"input":"TestExample","setup":"package main\nimport \"testing\"\nfunc TestExample(t *testing.T) { stock:=NewStock(8); if !stock.Reserve(3) || stock.Reserve(6) || stock.Remaining()!=5 { t.Errorf(\"expected to reserve only 3; got %d left\",stock.Remaining()) } }\n","want":"PASS"}],
+      "hidden": [{"input":"TestEdge","setup_file":"checks/reserve-stock.go.txt","want":"PASS"}]
+    },
+    {
+      "id": "map-jobs", "title": "Bound a parallel job queue", "level": "advanced", "concept": "Worker pools and ordered results",
+      "description": "Implement MapJobs. Call work exactly once per element, with at most limit invocations running at the same time. Use the available capacity when jobs can run in parallel. Return completed results in the original input order, even when work finishes out of order. The limit is positive; an empty list returns zero results.",
+      "starter": "package main\n\nfunc MapJobs(jobs []int, limit int, work func(int) int) []int {\n\treturn nil\n}\n",
+      "settings": "check",
+      "examples": [{"given":"jobs [4, 2, 6], limit 1, work adds 10","want":"[14, 12, 16]"}],
+      "public": [{"input":"TestExample","setup":"package main\nimport (\"slices\"; \"testing\")\nfunc TestExample(t *testing.T) { got:=MapJobs([]int{4,2,6},1,func(value int) int { return value + 10 }); if !slices.Equal(got,[]int{14,12,16}) { t.Errorf(\"got %v, want [14 12 16]\",got) } }\n","want":"PASS"}],
+      "hidden": [{"input":"TestEdge","setup_file":"checks/map-jobs.go.txt","want":"PASS"}]
+    },
+    {
+      "id": "fuzz-label", "title": "Fuzz a storage label", "level": "advanced", "concept": "Fuzz targets and seed corpora",
+      "description": "Write FuzzLabel using testing.F. The supplied NormalizeLabel(input string) (string, bool) trims surrounding Unicode whitespace, rejects empty labels or labels containing anything besides ASCII letters, digits, and hyphens, and lowercases valid labels. Rejected labels return an empty string and false. Add seeds and check these properties. The grader runs your seed corpus against one correct implementation and two broken implementations.",
+      "starter": "package main\n\nimport \"testing\"\n\nfunc FuzzLabel(f *testing.F) {\n\t// Add seeds and test the supplied NormalizeLabel.\n}\n",
+      "filename": "solution_test.go",
+      "settings": "test",
+      "examples": [{"given":"\"  BAY-4  \" and \"@dock\"","want":"(\"bay-4\", true) and (\"\", false)"}],
+      "public": [{"input":"FuzzLabel","setup":"package main\nimport \"strings\"\nfunc NormalizeLabel(input string) (string, bool) {\n s := strings.TrimSpace(input)\n if s == \"\" { return \"\", false }\n for _, ch := range s { if !strings.ContainsRune(\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-\", ch) { return \"\", false } }\n return strings.ToLower(s), true\n}\n","want":"PASS"}],
+      "hidden": [
+        {"input":"FuzzLabel","setup":"package main\nimport \"strings\"\nfunc NormalizeLabel(input string) (string, bool) {\n s := strings.TrimSpace(input)\n if s == \"\" { return \"\", false }\n for _, ch := range s { if !strings.ContainsRune(\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-\", ch) { return \"\", false } }\n return s, true\n}\n","want":"FAIL"},
+        {"input":"FuzzLabel","setup":"package main\nimport \"strings\"\nfunc NormalizeLabel(s string) (string, bool) {\n if s == \"\" { return \"\", false }\n for _, ch := range s { if !strings.ContainsRune(\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-\", ch) { return \"\", false } }\n return strings.ToLower(s), true\n}\n","want":"FAIL"}
+      ]
+    },
+    {
+      "id": "request-id", "title": "Forward an HTTP request ID", "level": "advanced", "concept": "Standard-library HTTP middleware",
+      "description": "Implement WithRequestID. Preserve a nonempty X-Request-ID header from the caller; otherwise obtain one from newID. Pass that ID to the next handler in the request header and include it in the response header before invoking the handler. Do not mutate the original request.",
+      "starter": "package main\n\nimport \"net/http\"\n\nfunc WithRequestID(next http.Handler, newID func() string) http.Handler {\n\treturn next\n}\n",
+      "settings": "check",
+      "examples": [{"given":"No incoming X-Request-ID; newID returns job-7","want":"The inner handler and response both see X-Request-ID: job-7."}],
+      "public": [{"input":"TestExample","setup":"package main\nimport (\"net/http\"; \"net/http/httptest\"; \"testing\")\nfunc TestExample(t *testing.T) { handler:=WithRequestID(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){ if got:=r.Header.Get(\"X-Request-ID\"); got!=\"job-7\" { t.Errorf(\"handler saw %q\",got) }; w.WriteHeader(202) }),func()string{return \"job-7\"}); req:=httptest.NewRequest(\"GET\",\"/\",nil); out:=httptest.NewRecorder(); handler.ServeHTTP(out,req); if out.Code != 202 || out.Result().Header.Get(\"X-Request-ID\")!=\"job-7\" || req.Header.Get(\"X-Request-ID\")!=\"\" { t.Errorf(\"unexpected response or request headers: %v, %v\",out.Result().Header,req.Header) } }\n","want":"PASS"}],
+      "hidden": [{"input":"TestEdge","setup_file":"checks/request-id.go.txt","want":"PASS"}]
+    },
+    {
+      "id": "inventory-api", "title": "Build an inventory API", "level": "beyond", "concept": "REST API with net/http",
+      "description": "Implement NewInventory using net/http and an in-memory store. POST /items accepts exactly one JSON object with id (nonempty ASCII letters, digits, or hyphens) and quantity (a required nonnegative integer). Return 201 with the new item as JSON, 400 for invalid input, or 409 if the ID exists; a duplicate must not modify the item. GET /items/{id} returns 200 with the item as JSON or 404 when missing. Successful responses use Content-Type: application/json.",
+      "starter": "package main\n\nimport \"net/http\"\n\nfunc NewInventory() http.Handler {\n\treturn http.NewServeMux()\n}\n",
+      "settings": "check",
+      "examples": [{"given":"POST /items with {\"id\":\"lantern\",\"quantity\":3}, then GET /items/lantern","want":"201 then 200, both with {\"id\":\"lantern\",\"quantity\":3}"}],
+      "public": [{"input":"TestExample","setup":"package main\nimport (\"encoding/json\"; \"net/http/httptest\"; \"strings\"; \"testing\")\nfunc TestExample(t *testing.T) { handler:=NewInventory(); for _,tc:=range []struct{method,path,body string; status int}{{\"POST\",\"/items\",`{\"id\":\"lantern\",\"quantity\":3}`,201},{\"GET\",\"/items/lantern\",\"\",200}} { req:=httptest.NewRequest(tc.method,tc.path,strings.NewReader(tc.body)); req.Header.Set(\"Content-Type\",\"application/json\"); out:=httptest.NewRecorder(); handler.ServeHTTP(out,req); var item map[string]any; err:=json.Unmarshal(out.Body.Bytes(),&item); if err!=nil || out.Code!=tc.status || out.Header().Get(\"Content-Type\")!=\"application/json\" || item[\"id\"]!=\"lantern\" || item[\"quantity\"]!=float64(3) { t.Errorf(\"%s: got %d %s\",tc.method,out.Code,out.Body.String()) } } }\n","want":"PASS"}],
+      "hidden": [{"input":"TestEdge","setup_file":"checks/inventory-api.go.txt","want":"PASS"}]
+    },
+    {
+      "id": "gin-check-in", "title": "Build a check-in API with Gin", "level": "beyond", "concept": "Framework routing, binding, and middleware",
+      "description": "Implement NewCheckInRouter, returning a router from the supplied Gin module. GET /health returns 200 without requiring a header. A /v1 route group uses middleware that requires a nonblank X-Site header; otherwise return 400. Echo that header on allowed responses. POST /v1/check-ins uses Gin JSON binding to validate a badge of 3–12 characters and an integer count of 1–5. On invalid JSON or fields return 422. On success return 201 and a JSON object containing badge and count.",
+      "starter": "package main\n\nimport \"github.com/gin-gonic/gin\"\n\nfunc NewCheckInRouter() *gin.Engine {\n\treturn gin.New()\n}\n",
+      "settings": "gin",
+      "examples": [{"given":"POST /v1/check-ins, X-Site: north, with {\"badge\":\"B-14\",\"count\":2}","want":"201, X-Site: north, and {\"badge\":\"B-14\",\"count\":2}"}],
+      "public": [{"input":"TestExample","setup":"package main\nimport (\"encoding/json\"; \"net/http/httptest\"; \"strings\"; \"testing\"; \"github.com/gin-gonic/gin\")\nvar _ func() *gin.Engine = NewCheckInRouter\nfunc TestExample(t *testing.T) { gin.SetMode(gin.TestMode); req:=httptest.NewRequest(\"POST\",\"/v1/check-ins\",strings.NewReader(`{\"badge\":\"B-14\",\"count\":2}`)); req.Header.Set(\"Content-Type\",\"application/json\"); req.Header.Set(\"X-Site\",\"north\"); out:=httptest.NewRecorder(); NewCheckInRouter().ServeHTTP(out,req); var item map[string]any; err:=json.Unmarshal(out.Body.Bytes(),&item); if err!=nil || out.Code!=201 || out.Result().Header.Get(\"X-Site\") != \"north\" || item[\"badge\"]!=\"B-14\" || item[\"count\"]!=float64(2) { t.Errorf(\"got %d, headers %v, body %s\",out.Code,out.Result().Header,out.Body.String()) } }\n","want":"PASS"}],
+      "hidden": [{"input":"TestEdge","setup_file":"checks/gin-check-in.go.txt","want":"PASS"}]
+    },
+    {
+      "id": "fetch-report", "title": "Fetch a report with bounded retries", "level": "beyond", "concept": "Resilient HTTP clients",
+      "description": "Implement FetchReport. Use the supplied client to GET url with the supplied context. Return the body on HTTP 200. Retry only HTTP 503, with at most attempts total requests; attempts is positive. Close every response body, including before a retry. Return an error on other statuses, transport or read failures, exhausted retries, or cancellation. Cancellation must stop retries and remain recognizable with errors.Is. Tests use a fake transport, so no real network is needed.",
+      "starter": "package main\n\nimport (\n\t\"context\"\n\t\"net/http\"\n)\n\nfunc FetchReport(ctx context.Context, client *http.Client, url string, attempts int) (string, error) {\n\treturn \"\", nil\n}\n",
+      "settings": "check",
+      "examples": [{"given":"Two attempts allowed; the transport responds 503 then 200 with body ready","want":"\"ready\", nil; both bodies closed"}],
+      "public": [{"input":"TestExample","setup":"package main\nimport (\"io\"; \"net/http\"; \"strings\"; \"testing\")\ntype fakeTransport func(*http.Request)(*http.Response,error)\nfunc (f fakeTransport) RoundTrip(r *http.Request)(*http.Response,error){return f(r)}\nfunc TestExample(t *testing.T) { calls:=0; client:=&http.Client{Transport:fakeTransport(func(r *http.Request)(*http.Response,error){ calls++; if r.Method!=\"GET\" || r.URL.String()!=\"http://report.test/daily\" { t.Errorf(\"unexpected request: %s %v\",r.Method,r.URL) }; if calls==1 { return &http.Response{StatusCode:503,Body:io.NopCloser(strings.NewReader(\"busy\"))},nil }; return &http.Response{StatusCode:200,Body:io.NopCloser(strings.NewReader(\"ready\"))},nil })}; if got,err:=FetchReport(t.Context(),client,\"http://report.test/daily\",2); got!=\"ready\" || calls!=2 || err!=nil { t.Errorf(\"got %q, %v, %d calls\",got,err,calls) } }\n","want":"PASS"}],
+      "hidden": [{"input":"TestEdge","setup_file":"checks/fetch-report.go.txt","want":"PASS"}]
+    },
+    {
+      "id": "save-snapshot", "title": "Replace a snapshot safely", "level": "beyond", "concept": "Atomic file replacement and cleanup",
+      "description": "Implement SaveSnapshot. Write the source to a temporary file in the destination directory, close it, and atomically replace path with it on success. If reading or writing fails, leave the previous file untouched, clean up the temporary file, and return an error that preserves the underlying error. Destination directories already exist. This exercise checks atomic replacement on Linux, not durability after a crash.",
+      "starter": "package main\n\nimport \"io\"\n\nfunc SaveSnapshot(path string, source io.Reader) error {\n\treturn nil\n}\n",
+      "settings": "check",
+      "examples": [{"given":"SaveSnapshot(path, strings.NewReader(\"fresh\\n\"))","want":"path contains \"fresh\\n\" and there is no extra file"}],
+      "public": [{"input":"TestExample","setup":"package main\nimport (\"os\"; \"path/filepath\"; \"strings\"; \"testing\")\nfunc TestExample(t *testing.T) { path:=filepath.Join(t.TempDir(),\"snapshot\"); if err:=SaveSnapshot(path,strings.NewReader(\"fresh\\n\"));err!=nil { t.Fatal(err) }; if got,err:=os.ReadFile(path);err!=nil || string(got)!=\"fresh\\n\" { t.Errorf(\"got %q, %v; want fresh snapshot\",got,err) } }\n","want":"PASS"}],
+      "hidden": [{"input":"TestEdge","setup_file":"checks/save-snapshot.go.txt","want":"PASS"}]
+    },
+    {
+      "id": "drain-server", "title": "Drain a server before exit", "level": "beyond", "concept": "Graceful shutdown and deadline budgets",
+      "description": "Implement DrainServer. Start serve in a goroutine. If serve exits before shutdown starts, return its result. When stop is cancelled, call shutdown with a fresh context that expires after grace, independent of the cancelled stop context. If shutdown succeeds, wait within that same deadline for serve to exit and treat http.ErrServerClosed as success. Return a shutdown error, a deadline error, or any other serve error as appropriate. The supplied shutdown function honors its context.",
+      "starter": "package main\n\nimport (\n\t\"context\"\n\t\"time\"\n)\n\nfunc DrainServer(stop context.Context, serve func() error, shutdown func(context.Context) error, grace time.Duration) error {\n\treturn nil\n}\n",
+      "settings": "check",
+      "examples": [{"given":"serve returns a listener error before stop is cancelled","want":"Return the listener error without calling shutdown."}],
+      "public": [{"input":"TestExample","setup":"package main\nimport (\"context\"; \"errors\"; \"testing\"; \"time\")\nfunc TestExample(t *testing.T) { failure:=errors.New(\"listener unavailable\"); err:=DrainServer(t.Context(),func()error{return failure},func(context.Context)error{t.Error(\"unexpected shutdown\");return nil},time.Second); if !errors.Is(err,failure) { t.Errorf(\"got %v, want original serve error\",err) } }\n","want":"PASS"}],
+      "hidden": [{"input":"TestEdge","setup_file":"checks/drain-server.go.txt","want":"PASS"}]
     }
   ]
 }

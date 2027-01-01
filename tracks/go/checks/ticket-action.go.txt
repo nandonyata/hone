@@ -1,0 +1,13 @@
+package main
+
+import "testing"
+
+func TestEdge(t *testing.T) {
+	for _, tc := range []struct{ code, want string }{
+		{"R", "reopen"}, {"C", "close"}, {"o", "unknown"}, {"", "unknown"},
+	} {
+		if got := TicketAction(tc.code); got != tc.want {
+			t.Errorf("%q: got %q, want %q", tc.code, got, tc.want)
+		}
+	}
+}
