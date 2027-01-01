@@ -88,6 +88,8 @@ The worker accepts authenticated jobs from the API and spawns a fresh sandbox pe
 
 Compose is for local development. For public hosting, keep the worker and its Docker daemon on a dedicated VM with one worker per daemon, separate from the app and its database. Keep the worker endpoint private and use HTTPS for cross-host traffic. Set `RUNNER_URL` and a matching `RUNNER_TOKEN`, serve the API over HTTPS with `ALLOW_HTTP=0`, and enforce client-IP throttling at the edge if you use a reverse proxy. The API uses the connection address for rate limits and does not trust forwarded headers.
 
+See [Deploy Hone to Coolify](docs/coolify.md) for the Coolify settings and worker setup.
+
 ## Add a track
 
 1. Create `tracks/<id>/track.json` using an existing track as a template. Pick a browser syntax ID, a filename, and a local runner image tag. Challenges have descriptions, starters, levels, examples, and server-only public and hidden checks. Use `setup_file` for a fixture stored relative to the track directory; only that check's setup is sent to its sandbox. Keep grading fixtures out of the sandbox image.
