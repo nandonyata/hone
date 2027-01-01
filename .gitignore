@@ -3,3 +3,16 @@
 /.env*
 !/.env.example
 /hone
+
+# skills:start
+/.agents/skills/docker-build-strategies
+/.agents/skills/docker-compose-patterns
+/.agents/skills/golang-code-style
+/.agents/skills/golang-context
+/.agents/skills/golang-database
+/.agents/skills/golang-testing
+/.agents/skills/supabase-postgres-best-practices
+/.agents/skills/vercel-react-best-practices
+/.agents/skills/web-design-guidelines
+/.agents/skills/webapp-testing
+# skills:end
